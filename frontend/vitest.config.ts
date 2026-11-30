@@ -7,7 +7,7 @@ const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) }
 
 export default defineConfig({
   resolve: { alias },
-  esbuild: { jsx: "automatic" },
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     projects: [
       {
@@ -16,7 +16,7 @@ export default defineConfig({
       },
       {
         resolve: { alias },
-        esbuild: { jsx: "automatic" },
+        oxc: { jsx: { runtime: "automatic" } },
         test: {
           name: "dom",
           environment: "jsdom",
