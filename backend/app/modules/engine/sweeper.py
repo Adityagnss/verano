@@ -10,7 +10,8 @@ job is queued again:
 - scoring passes go back to pending and are queued again (answers already scored are skipped);
 - generations that were running are queued again (they are idempotent);
 - security packs that were being written are queued again;
-- improvements that were analysing are queued again.
+- improvements that were analysing are queued again;
+- budget holds nobody will settle (a timeout, a dead worker) are released after `engine_ambiguous_hold_s`.
 Nothing stays "running" for ever, and a call that finished is never repeated.
 """
 
@@ -29,6 +30,7 @@ from app.modules.assistant.schemas import SessionStage
 from app.modules.datasets.models import Dataset, DatasetVersion
 from app.modules.engine.domain import chunks
 from app.modules.engine.repository import EngineRepository
+from app.modules.engine.reservation import release_stale
 from app.modules.engine.schemas import ExperimentStatus, RunStatus
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.security.models import SecurityPack
@@ -68,6 +70,7 @@ class LeaseSweeper:
         now = utcnow()
         result = SweepResult()
         await self._calls(now, result)
+        await release_stale(self._session, now, self._settings.engine_ambiguous_hold_s)
         await self._finished_runs(result)
         await self._scoring(now, result)
         await self._generations(now, result)
