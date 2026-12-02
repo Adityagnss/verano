@@ -130,6 +130,7 @@ class Settings(BaseSettings):
     cache_share_advice_threshold: float = 0.5
     max_tokens_suggestion_margin: float = 1.25
     engine_reservation_default_output_tokens: int = 4096
+    engine_ambiguous_hold_s: int = 900
     answer_cache_enabled: bool = True
     engine_chunk_timeout_s: float = 1_800.0
     judge_concurrency: int = 24
