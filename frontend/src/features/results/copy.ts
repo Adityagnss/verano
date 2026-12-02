@@ -220,3 +220,26 @@ export const TABS_COPY = {
   speedTitle: "Average time per answer",
   tableAlt: "The same numbers are in the table below.",
 }
+
+/** Text for the savings line and the early-stopping note on the summary. */
+export const SAVINGS_COPY = {
+  heading: "What this run saved",
+  none: "No caching used.",
+  avoided: (reused: number, skipped: number) => {
+    const parts = [
+      reused > 0 ? `${reused} reused ${reused === 1 ? "answer" : "answers"}` : null,
+      skipped > 0 ? `${skipped} judge ${skipped === 1 ? "call" : "calls"} skipped` : null,
+    ].filter(Boolean)
+    return parts.length ? `Calls avoided: ${parts.join(", ")}.` : null
+  },
+  cached: (tokens: string) => `${tokens} input tokens read from the cache.`,
+  cost: (estimated: string, actual: string) => `Estimated ${estimated}, actual ${actual}.`,
+  costUnknown: "Cost: unknown.",
+  saved: (usd: string) => `About ${usd} saved.`,
+  shadowHeading: "Early stopping (shadow mode)",
+  shadowHint: "Everything ran in full. These are the places Verano could have stopped.",
+  shadowDecision: (kind: string, subject: string, at: number) =>
+    kind === "drop_candidate"
+      ? `Could have dropped ${subject} after ${at} cases.`
+      : `Could have stopped ${subject} after ${at} runs.`,
+}

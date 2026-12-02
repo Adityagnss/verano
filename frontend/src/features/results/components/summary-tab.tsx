@@ -11,6 +11,8 @@ import { formatCost } from "@/lib/format"
 
 import { RESULTS_COPY, TABS_COPY } from "../copy"
 import { bestOn, bestValue, verdict } from "../insights"
+import { SavingsLine } from "./savings-line"
+import { ShadowNote } from "./shadow-note"
 
 function Headline({
   label,
@@ -90,6 +92,8 @@ export function SummaryTab({
           )}
         </Headline>
       </div>
+      <SavingsLine projectId={projectId} experimentId={experimentId} />
+      <ShadowNote projectId={projectId} experimentId={experimentId} />
       <section aria-labelledby="next-title" className="flex flex-col gap-3">
         <h3 id="next-title" className="text-[1.05rem] font-semibold">
           {TABS_COPY.nextTitle}

@@ -168,7 +168,8 @@ export function CaseView({
                 {o.scores.map((s) =>
                   s.status === "unscored" ? (
                     <li key={s.evaluator_name} className="text-warning-strong">
-                      <span>!</span> {s.evaluator_name.replaceAll("_", " ")}: {RESULTS_COPY.notJudgedWhy}{" "}
+                      <span>!</span> {s.evaluator_name.replaceAll("_", " ")}:{" "}
+                      {s.reason.startsWith("not judged") ? "" : `${RESULTS_COPY.notJudgedWhy} `}
                       {s.reason}
                     </li>
                   ) : (
