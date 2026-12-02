@@ -122,7 +122,12 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_stop_decisions")),
     )
-    op.create_index(op.f("ix_stop_decisions_experiment_id"), "stop_decisions", ["experiment_id"])
+    op.create_index(
+        op.f("ix_stop_decisions_experiment_id_kind_subject"),
+        "stop_decisions",
+        ["experiment_id", "kind", "subject"],
+        unique=True,
+    )
 
 
 def downgrade() -> None:

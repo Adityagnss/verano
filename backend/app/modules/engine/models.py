@@ -155,7 +155,8 @@ class StopDecision(IdMixin, CreatedAtMixin, Base):
     """Where early stopping would have stopped or dropped, logged in shadow mode (ADR 0042)."""
 
     __tablename__ = "stop_decisions"
-    __table_args__ = (Index(None, "experiment_id"),)
+    # one row per subject, even when two worker sessions reach the same decision at once
+    __table_args__ = (Index(None, "experiment_id", "kind", "subject", unique=True),)
 
     experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiments.id", ondelete="CASCADE"))
     kind: Mapped[StopKind] = mapped_column(str_enum(StopKind, "stop_kind"))
