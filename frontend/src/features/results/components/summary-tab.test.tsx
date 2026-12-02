@@ -1,9 +1,15 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { ModelMetricsOut } from "@/lib/api/types"
 
 import { SummaryTab } from "./summary-tab"
+
+// The savings and shadow blocks fetch their own data; they are tested in savings.test.tsx.
+vi.mock("../hooks", () => ({
+  useSavings: () => ({ data: undefined }),
+  useShadowDecisions: () => ({ data: undefined }),
+}))
 
 const m = (id: string, quality: number, vs: string | null) =>
   ({

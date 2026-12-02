@@ -22,7 +22,7 @@ export function CacheShare({ projectId }: { projectId: string }) {
           optimization: {
             reuse_answers: false,
             skip_judge_on_hard_fail: false,
-            early_stopping: "off",
+            early_stopping: "shadow",
             drop_weak_candidates: false,
           },
         }
