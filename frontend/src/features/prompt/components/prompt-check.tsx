@@ -12,6 +12,7 @@ import { ErrorMessage } from "@/components/common/error-message"
 import type { InspectOut } from "@/lib/api/types"
 
 import { PROMPT_COPY } from "../copy"
+import { CacheShare } from "./cache-share"
 
 function Line({ tone, children }: { tone: "ok" | "bad" | "unknown"; children: React.ReactNode }) {
   const Icon = tone === "ok" ? CircleCheck : tone === "bad" ? CircleAlert : CircleHelp
@@ -51,7 +52,15 @@ function PreviewMessage({ role, content }: { role: string; content: string }) {
   )
 }
 
-export function PromptCheck({ result, error }: { result: InspectOut | undefined; error: unknown }) {
+export function PromptCheck({
+  result,
+  error,
+  projectId,
+}: {
+  result: InspectOut | undefined
+  error: unknown
+  projectId?: string
+}) {
   if (error) return <ErrorMessage error={error} />
   if (!result) return <p className="text-muted-foreground text-sm">{PROMPT_COPY.reviewEmpty}</p>
   const { check, preview } = result
@@ -89,6 +98,7 @@ export function PromptCheck({ result, error }: { result: InspectOut | undefined;
           </Line>
         ))}
       </ul>
+      {projectId ? <CacheShare projectId={projectId} /> : null}
       {preview ? (
         <div className="flex flex-col gap-2">
           <h4 className="text-text-secondary text-sm font-medium">{PROMPT_COPY.preview}</h4>

@@ -74,3 +74,12 @@ export const PROMPT_COPY = {
   unchanged: "No changes since the last version.",
   next: "Next: your data",
 }
+
+/** Text for the cacheable-share advice in the prompt check. */
+export const CACHE_COPY = {
+  heading: "Caching",
+  mostly: (percent: number) => `${percent}% of this prompt is the same for every case and can be cached.`,
+  little: (percent: number) => `${percent}% of this prompt is the same for every case.`,
+  line: (n: number) => `The first changing part is on line ${n}.`,
+  advice: "Advice only. Moving it changes the prompt you are testing.",
+}

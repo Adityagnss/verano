@@ -113,3 +113,56 @@ export const RUN_COPY = {
     seconds < 90 ? `about ${seconds} s left` : `about ${Math.round(seconds / 60)} min left`,
   results: "See results",
 }
+
+/** Text for the cost-saving parts of the Run step (ADR 0042). */
+export const OPT_COPY = {
+  range: (low: string, high: string) => `${low} to ${high}`,
+  rangeNote: "Lower when caching or reused answers apply.",
+  priceList: (version: string) => `Prices from list ${version}`,
+  reserved: (amount: string) => `Budget held for this run: ${amount}`,
+  reservedHint: "The most the run could cost. Whatever is not spent is released.",
+  unknownPrice: "Unknown",
+  setPrice: "Set a price",
+  setPriceHint:
+    "Add a price for the model on the Connect models page. Without one, a budget cap cannot be kept.",
+  fitHeading: "Does the request fit each model?",
+  fits: (needed: string, window: string) => `Fits (${needed} of ${window} tokens)`,
+  tooBig: (name: string, over: string) => `Too big for ${name} by ${over} tokens`,
+  windowUnknown: "Size limit unknown, so this cannot be checked",
+  suggested: (names: string) => `Models that fit: ${names}`,
+  blockedHeading: "Start is blocked",
+  adviceHeading: "Ways to spend less",
+  adviceHint: "None of these is on unless you switch it on. Start works without them.",
+  suggestedMax: (n: string) =>
+    `Answers in earlier runs were shorter. A reply limit of ${n} tokens would cover them.`,
+  applyMax: "Use this limit",
+  maxApplied: "Limit applied",
+  repeatCost: (usd: string) => `Runs after the first may repeat run 1. They would cost about ${usd}.`,
+  reuse: {
+    label: "Reuse earlier answers",
+    hint: "If the same model, prompt, test case and settings were answered before, use that answer. No extra model call. The first run is never reused as a later run.",
+  },
+  skipJudge: {
+    label: "Skip the judge after a failed hard check",
+    hint: "A reply that already failed a rule or code check is not sent to the judge. Those checks show as not judged, never as a pass.",
+  },
+  stopping: {
+    label: "Early stopping",
+    off: "Off",
+    shadow: "Shadow",
+    on: "On",
+    hints: {
+      off: "Every run and every prompt is tested in full.",
+      shadow: "Everything still runs. Verano notes where it could have stopped, so you can check it first.",
+      on: "Extra runs stop once results are stable. Weak candidates can be dropped if you allow it below.",
+    },
+  },
+  drop: {
+    label: "Drop clearly weaker prompts and models",
+    hint: "After a sample of cases, only the leaders run on the rest.",
+  },
+  budgetLine: (spent: string, reserved: string | null, left: string | null) =>
+    `Spent ${spent}${reserved ? `, held ${reserved}` : ""}${left ? `, ${left} left` : ""}`,
+  heldNote:
+    "Some calls were sent but have not answered yet. Their cost is held back until the outcome is known.",
+}

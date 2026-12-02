@@ -26,13 +26,19 @@ import { PromptChooser } from "@/features/prompts-choice/prompt-chooser"
 import { JudgePicker, useChosenJudge } from "@/features/results/components/judge-picker"
 import { DatasetWarnings } from "@/components/common/dataset-warnings"
 import { useCurrentVersion } from "@/features/tests/hooks"
-import type { ModelProfileOut } from "@/lib/api/types"
+import type { ModelProfileOut, OptimizationOptions } from "@/lib/api/types"
 import { formatCost } from "@/lib/format"
 import { ALL_PROJECT_PAGES } from "@/lib/nav"
 import { useDebounced } from "@/lib/use-debounced"
 
 import { RUN_COPY } from "../copy"
-import { useCancelExperiment, useExperimentEstimate, useExperiments, useStartExperiment } from "../hooks"
+import {
+  useCancelExperiment,
+  useExperimentEstimate,
+  useExperiments,
+  usePlannerPreview,
+  useStartExperiment,
+} from "../hooks"
 import {
   ADVANCED,
   advancedCount,
@@ -48,7 +54,10 @@ import {
   withRandomness,
 } from "../settings"
 import { extrasBody, NO_EXTRAS, type RunExtras } from "../extras"
+import { EstimateRange } from "./estimate-range"
+import { FitCheck } from "./fit-check"
 import { ProgressCard } from "./progress-card"
+import { NO_OPTIMIZATION, RunAdvice } from "./run-advice"
 import { RunExtrasPanel } from "./run-extras"
 import { UpdateChecks } from "./update-checks"
 
@@ -134,6 +143,7 @@ export function RunStep({ projectId }: { projectId: string }) {
   const [pickedJudge, setPickedJudge] = useState("")
   const [pickedVersion, setPickedVersion] = useState("")
   const [pickedPrompt, setPickedPrompt] = useState("")
+  const [optimization, setOptimization] = useState<OptimizationOptions>(NO_OPTIMIZATION)
   const prompt = useCurrentPrompt(projectId)
   const versions = usePromptVersions(projectId, pickedPrompt || (prompt.data?.id ?? null))
   const judge = useChosenJudge(projectId, pickedJudge)
@@ -148,6 +158,7 @@ export function RunStep({ projectId }: { projectId: string }) {
       ? {
           ...plan,
           ...(judge ? { judge } : {}),
+          optimization,
           prompt_version_id: promptVersion,
           ...(pickedPrompt ? { prompt_id: pickedPrompt } : {}),
         }
@@ -161,6 +172,7 @@ export function RunStep({ projectId }: { projectId: string }) {
     )
   }
   const estimate = useExperimentEstimate(projectId, body)
+  const preview = usePlannerPreview(projectId, body)
   const latest = experiments.data?.find((e) => e.origin === "manual")
   const busy = Boolean(latest && ["planned", "running", "evaluating"].includes(latest.status))
 
@@ -269,11 +281,30 @@ export function RunStep({ projectId }: { projectId: string }) {
                   <p className="border-border flex justify-between border-t pt-1.5 text-base font-semibold">
                     {RUN_COPY.total} <Money value={estimate.data.total_cost} />
                   </p>
+                  <EstimateRange estimate={estimate.data} projectId={projectId} />
                 </>
               ) : null}
+              {preview.data ? <FitCheck preview={preview.data} /> : null}
             </div>
           </div>
         </div>
+        <RunAdvice
+          advice={preview.data?.advice}
+          value={optimization}
+          onChange={setOptimization}
+          onApplyMaxTokens={(n) =>
+            setRows(
+              Object.fromEntries(
+                selected.map((m) => [
+                  m.id,
+                  supports(m, "max_tokens")
+                    ? { ...(rows[m.id] ?? defaultRow(m)), max_tokens: String(n) }
+                    : (rows[m.id] ?? defaultRow(m)),
+                ]),
+              ),
+            )
+          }
+        />
         <details open={anyWrong || undefined} className="group">
           <summary className="text-accent min-h-10 cursor-pointer py-2 text-sm">{RUN_COPY.expert}</summary>
           <div className="mt-3 flex flex-col gap-6">
@@ -473,7 +504,7 @@ export function RunStep({ projectId }: { projectId: string }) {
       >
         <Button
           size="lg"
-          disabled={!body || start.isPending || !estimate.data || busy}
+          disabled={!body || start.isPending || !estimate.data || busy || preview.data?.can_start === false}
           onClick={() => body && start.mutate(body)}
         >
           {start.isPending ? RUN_COPY.starting : RUN_COPY.start}

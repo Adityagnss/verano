@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 
 import { RUN_COPY } from "../copy"
 import { useExperimentEvents } from "../use-experiment-events"
+import { BudgetLine } from "./budget-line"
 import { RunControls } from "./run-controls"
 
 const TONE: Record<string, Tone> = {
@@ -131,6 +132,7 @@ export function ProgressCard({ projectId, experiment, onCancel, cancelling }: Pr
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <RunControls projectId={projectId} experiment={experiment} />
+        <BudgetLine experiment={experiment} />
         {callsTotal > 0 ? (
           <div className="flex flex-wrap items-center gap-4">
             <div role="img" aria-label={RUN_COPY.overallLabel(overall)}>

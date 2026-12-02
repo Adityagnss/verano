@@ -73,3 +73,18 @@ export function useCancelExperiment(projectId: string) {
     onSettled: invalidate,
   })
 }
+
+export function usePlannerPreview(projectId: string, body: ExperimentCreate | null) {
+  return useQuery({
+    queryKey: ["projects", projectId, "planner-preview", body],
+    queryFn: () =>
+      call(() =>
+        api.POST("/api/v1/projects/{project_id}/planner/preview", {
+          params: path(projectId),
+          body: body!,
+        }),
+      ),
+    enabled: body !== null,
+    retry: false,
+  })
+}
