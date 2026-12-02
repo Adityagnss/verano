@@ -27,8 +27,13 @@ def cautious_estimate(texts: Iterable[str], chars_per_token: int) -> int:
     return math.ceil(sum(len(text) for text in texts) / divisor)
 
 
+# LiteLLM falls back to a generic tokenizer for models it has no tokenizer for, which can count fewer tokens than the
+# provider will; a fit check or a reserved cost that is too low is the costly mistake, so counts are rounded up by this.
+TOKENIZER_MARGIN = 1.1
+
+
 def count_tokens(model: str | None, texts: Iterable[str], chars_per_token: int) -> int:
-    """Tokens in `texts` by the model's tokenizer, else a cautious estimate. Never raises."""
+    """Tokens in `texts` by the model's tokenizer plus a safety margin, else a cautious estimate. Never raises."""
     items = list(texts)
     if model:
         try:
@@ -36,5 +41,5 @@ def count_tokens(model: str | None, texts: Iterable[str], chars_per_token: int) 
         except Exception:
             counted = None
         if isinstance(counted, int) and counted > 0:
-            return counted
+            return math.ceil(counted * TOKENIZER_MARGIN)
     return cautious_estimate(items, chars_per_token)

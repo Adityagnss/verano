@@ -6,7 +6,7 @@ import re
 import pytest
 
 from app.core import litellm_prices
-from app.core.tokens import count_tokens, estimate_tokens
+from app.core.tokens import TOKENIZER_MARGIN, count_tokens, estimate_tokens
 
 pytestmark = pytest.mark.unit
 
@@ -17,6 +17,11 @@ def test_a_known_model_is_counted_by_its_tokenizer() -> None:
     counted = count_tokens("openai/gpt-4o", TEXT, 4)
     assert counted > 0
     assert counted != estimate_tokens(TEXT, None, 4)
+
+
+def test_a_tokenizer_count_is_rounded_up_by_the_safety_margin(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.core.tokens.litellm.token_counter", lambda **_: 1000)
+    assert count_tokens("some/model", TEXT, 4) == round(1000 * TOKENIZER_MARGIN)
 
 
 def test_the_fallback_is_at_least_the_plain_estimate_and_an_unknown_model_never_raises(
