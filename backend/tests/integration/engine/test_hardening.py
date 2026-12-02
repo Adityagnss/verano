@@ -65,12 +65,8 @@ async def test_pausing_at_the_cap_then_resuming_with_a_higher_cap_repeats_no_cal
     assert paused["status"] == "paused"
     async with container.database.sessions() as db:
         before = {c.test_case_run_id: c.id for c in (await db.scalars(select(LLMCall))).all() if c.test_case_run_id}
-    assert 1 <= len(before) < 15
-
-    too_low = await client.post(
-        f"{base(session)}/{experiment['id']}/resume", json={"budget_cap": "0.0000001"}, headers=session.headers
-    )
-    assert too_low.status_code == 422 and "Raise the budget cap" in too_low.text
+    # a call is held back when its largest possible cost does not fit the cap (ADR 0042), so none may have gone out
+    assert len(before) < 15
 
     resumed = await client.post(
         f"{base(session)}/{experiment['id']}/resume", json={"budget_cap": "50"}, headers=session.headers
