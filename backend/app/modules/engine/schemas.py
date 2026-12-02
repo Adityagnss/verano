@@ -149,6 +149,9 @@ class ModelEstimate(BaseModel):
     input_tokens: int
     output_tokens: int
     cost: Decimal | None
+    # the same cost when the cached share of the prompt is read from the provider's cache; equals `cost` when
+    # the model does not cache or a cache price is unknown (additive, ADR 0042)
+    cost_low: Decimal | None = None
 
 
 class ExperimentEstimate(BaseModel):
@@ -164,6 +167,13 @@ class ExperimentEstimate(BaseModel):
     judge_model: str | None = None
     judge_source: str | None = None
     models: list[ModelEstimate]
+    # the estimate as a range (ADR 0042): high is no caching, low prices the cached share at the cache read price
+    cost_low: Decimal | None = None
+    cost_high: Decimal | None = None
+    cost_known: bool = False
+    price_version: str | None = None
+    # the most the generation calls can cost: every call's input at full price plus its maximum answer
+    reserved_budget: Decimal | None = None
 
 
 class ScoringProgress(BaseModel):

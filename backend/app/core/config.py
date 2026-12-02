@@ -82,7 +82,8 @@ class Settings(BaseSettings):
     llm_backoff_base_s: float = 0.5
     llm_backoff_max_s: float = 30.0
     json_repair_attempts: int = 1
-    prompt_template_max_chars: int = 200_000
+    # only an abuse ceiling: the real limit is the model's context window, checked per model by the planner
+    prompt_template_max_chars: int = 2_000_000
 
     storage_backend: str = "local"
     storage_root: Path = APP_DIR.parent / "data"

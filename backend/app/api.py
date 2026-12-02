@@ -27,6 +27,7 @@ from app.modules.gateway.router import router as gateway_router
 from app.modules.generator.router import router as generator_router
 from app.modules.logbook.router import router as logbook_router
 from app.modules.organizations.router import router as organizations_router
+from app.modules.planner.router import router as planner_router
 from app.modules.projects.access import enforce_permissions
 from app.modules.projects.router import router as projects_router
 from app.modules.prompts.label_router import router as labels_router
@@ -56,6 +57,7 @@ for module_router in (
     generator_router,
     review_router,
     engine_router,
+    planner_router,
     results_router,
     evaluators_router,
     checks_router,

@@ -7,8 +7,9 @@ Pure Prompt Studio logic: prompt shape, variables, rendering and the pre-run che
   is reported with the template and line number.
 - `render` turns one case's inputs into chat messages for any of the three shapes. All
   missing inputs are reported together; nothing is ever rendered as an empty string.
-- `context_fits` estimates whether a rendered prompt plus the reply budget fits each
-  model's context window; an unknown window is reported as unknown, not as fitting.
+- `context_fits` counts (with the planner's counter, the same one the engine uses at Start) whether a rendered
+  prompt plus the reply budget fits each model's context window; an unknown window is reported as unknown,
+  not as fitting.
 No I/O: the service supplies templates, inputs and model profiles.
 """
 
@@ -21,8 +22,9 @@ from jinja2.exceptions import UndefinedError
 
 from app.core.errors import ValidationFailed
 from app.core.templates import TemplateSyntaxError, render_string, template_variables
-from app.core.tokens import estimate_tokens
 from app.modules.gateway.schemas import Message
+from app.modules.planner.counting import count_text_tokens
+from app.modules.planner.fit import fits_window, reserved_output
 from app.modules.prompts.schemas import ATTACHMENT_INPUT, USER_MESSAGE_INPUT, ContextFit, PromptShape
 from app.modules.registry.schemas import ModelProfileOut
 
@@ -108,19 +110,30 @@ def render(system_template: str | None, user_template: str | None, inputs: dict[
 
 
 def context_fits(
-    messages: list[Message], profiles: list[ModelProfileOut], max_tokens: int | None, chars_per_token: int
+    messages: list[Message],
+    profiles: list[ModelProfileOut],
+    max_tokens: int | None,
+    chars_per_token: int,
+    default_output: int = 0,
+    ceiling: int = 4_000_000,
 ) -> list[ContextFit]:
-    tokens = estimate_tokens((message.content for message in messages), max_tokens, chars_per_token)
-    return [
-        ContextFit(
-            model_profile_id=profile.id,
-            display_name=profile.display_name,
-            context_window=profile.context_window,
-            estimated_tokens=tokens,
-            fits=None if profile.context_window is None else tokens <= profile.context_window,
+    """Counted per model with the planner's counter and the same reserved answer room the engine uses at Start."""
+    texts = [message.content for message in messages]
+    fits = []
+    for profile in profiles:
+        tokens = count_text_tokens(profile.litellm_model, texts, chars_per_token) + (
+            reserved_output(profile, max_tokens, default_output) if default_output or max_tokens else 0
         )
-        for profile in profiles
-    ]
+        fits.append(
+            ContextFit(
+                model_profile_id=profile.id,
+                display_name=profile.display_name,
+                context_window=profile.context_window,
+                estimated_tokens=tokens,
+                fits=fits_window(tokens, profile.context_window, ceiling),
+            )
+        )
+    return fits
 
 
 def rollback_target(history: list[tuple[uuid.UUID | None, uuid.UUID | None]], current: uuid.UUID) -> uuid.UUID | None:
