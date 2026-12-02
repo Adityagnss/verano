@@ -1470,6 +1470,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Savings
+         * @description What the run saved: calls avoided, cached tokens, estimated against actual cost.
+         */
+        get: operations["experiment_savings_api_v1_projects__project_id__experiments__experiment_id__savings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/shadow-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Shadow Decisions
+         * @description Where early stopping stopped or would have stopped a model's runs, or dropped a weak candidate.
+         */
+        get: operations["experiment_shadow_decisions_api_v1_projects__project_id__experiments__experiment_id__shadow_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/external-results": {
         parameters: {
             query?: never;
@@ -2164,6 +2204,27 @@ export interface paths {
         /** Select Models */
         put: operations["select_models_api_v1_projects__project_id__models_selection_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/planner/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview
+         * @description Everything the Run step shows before Start: fit per model, advice, the cost range and whether Start is
+         *     allowed. Nothing is saved and no model is called.
+         */
+        post: operations["preview_api_v1_projects__project_id__planner_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3338,6 +3399,16 @@ export interface components {
             /** Unknown Price Calls */
             unknown_price_calls: number;
         };
+        /** Advice */
+        Advice: {
+            cache_share?: components["schemas"]["CacheShare"] | null;
+            /** Repeat Warning */
+            repeat_warning?: string | null;
+            /** Repeat Waste Usd */
+            repeat_waste_usd?: string | null;
+            /** Suggested Max Tokens */
+            suggested_max_tokens?: number | null;
+        };
         /**
          * AgreementOut
          * @description How often one judged check agrees with people on the answers they labelled (ADR 0017).
@@ -4003,6 +4074,21 @@ export interface components {
             /** @default approved */
             status: components["schemas"]["CaseStatus"];
         };
+        /** CacheShare */
+        CacheShare: {
+            /** Advice */
+            advice?: string | null;
+            /** Cacheable Fraction */
+            cacheable_fraction?: number | null;
+            /** First Variable Line */
+            first_variable_line?: number | null;
+        };
+        /**
+         * CachingStyle
+         * @description How a provider caches a repeated prompt prefix (ADR 0042): not at all, by itself, or only where marked.
+         * @enum {string}
+         */
+        CachingStyle: "none" | "automatic" | "marked";
         /** CallDetail */
         CallDetail: {
             /** Finish Reason */
@@ -4905,6 +4991,27 @@ export interface components {
              */
             test_case_run_id: string;
         };
+        /**
+         * EarlyStopMode
+         * @enum {string}
+         */
+        EarlyStopMode: "off" | "shadow" | "on";
+        /** EstimateRange */
+        EstimateRange: {
+            /**
+             * Cost Known
+             * @default false
+             */
+            cost_known: boolean;
+            /** High */
+            high?: string | null;
+            /** Low */
+            low?: string | null;
+            /** Price Version */
+            price_version?: string | null;
+            /** Reserved Budget */
+            reserved_budget?: string | null;
+        };
         /** EvaluateOut */
         EvaluateOut: {
             /** Notified */
@@ -5079,6 +5186,15 @@ export interface components {
             /** Name */
             name?: string | null;
             /**
+             * @default {
+             *       "drop_weak_candidates": false,
+             *       "early_stopping": "shadow",
+             *       "reuse_answers": false,
+             *       "skip_judge_on_hard_fail": false
+             *     }
+             */
+            optimization: components["schemas"]["OptimizationOptions"];
+            /**
              * Param Sets
              * @default []
              */
@@ -5100,6 +5216,15 @@ export interface components {
             calls: number;
             /** Cases */
             cases: number;
+            /** Cost High */
+            cost_high?: string | null;
+            /**
+             * Cost Known
+             * @default false
+             */
+            cost_known: boolean;
+            /** Cost Low */
+            cost_low?: string | null;
             /** Generation Cost */
             generation_cost: string | null;
             /** Input Tokens */
@@ -5118,6 +5243,10 @@ export interface components {
             output_tokens: number;
             /** Price Known */
             price_known: boolean;
+            /** Price Version */
+            price_version?: string | null;
+            /** Reserved Budget */
+            reserved_budget?: string | null;
             /** Total Cost */
             total_cost: string | null;
         };
@@ -5191,6 +5320,15 @@ export interface components {
             model_versions: components["schemas"]["ModelVersions"][];
             /** Name */
             name: string;
+            /**
+             * @default {
+             *       "drop_weak_candidates": false,
+             *       "early_stopping": "shadow",
+             *       "reuse_answers": false,
+             *       "skip_judge_on_hard_fail": false
+             *     }
+             */
+            optimization: components["schemas"]["OptimizationOptions"];
             origin: components["schemas"]["ExperimentOrigin"];
             /** Progress */
             progress: components["schemas"]["ModelProgress"][];
@@ -5380,6 +5518,29 @@ export interface components {
              * @default []
              */
             warnings: string[];
+        };
+        /** FitCheck */
+        FitCheck: {
+            /** Context Window */
+            context_window: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Fits */
+            fits: boolean | null;
+            /**
+             * Model Profile Id
+             * Format: uuid
+             */
+            model_profile_id: string;
+            /** Over By */
+            over_by: number | null;
+            /**
+             * Suggested Models
+             * @default []
+             */
+            suggested_models: string[];
+            /** Tokens Needed */
+            tokens_needed: number;
         };
         /** FormatOut */
         FormatOut: {
@@ -6422,6 +6583,8 @@ export interface components {
             calls: number;
             /** Cost */
             cost: string | null;
+            /** Cost Low */
+            cost_low?: string | null;
             /** Display Name */
             display_name: string;
             /** Input Tokens */
@@ -6473,6 +6636,18 @@ export interface components {
         };
         /** ModelProfileOut */
         ModelProfileOut: {
+            /** Batch Input Price Per Mtok */
+            batch_input_price_per_mtok?: string | null;
+            /** Batch Output Price Per Mtok */
+            batch_output_price_per_mtok?: string | null;
+            /** Cache Read Price Per Mtok */
+            cache_read_price_per_mtok?: string | null;
+            /** Cache Ttl Seconds */
+            cache_ttl_seconds?: number | null;
+            /** Cache Write Price Per Mtok */
+            cache_write_price_per_mtok?: string | null;
+            /** @default none */
+            caching_style: components["schemas"]["CachingStyle"];
             /** Context Window */
             context_window: number | null;
             /**
@@ -6495,6 +6670,8 @@ export interface components {
             litellm_model: string;
             /** Max Output Tokens */
             max_output_tokens: number | null;
+            /** Min Cache Prefix Tokens */
+            min_cache_prefix_tokens?: number | null;
             /** Model Name */
             model_name: string;
             /** Output Price Per Mtok */
@@ -6506,6 +6683,8 @@ export interface components {
             /** Price Known */
             price_known: boolean;
             price_source: components["schemas"]["PriceSource"];
+            /** Price Version */
+            price_version?: string | null;
             /** Provider */
             provider: string;
             /** Supports Json Mode */
@@ -6662,6 +6841,29 @@ export interface components {
         OidcStart: {
             /** Authorization Url */
             authorization_url: string;
+        };
+        /**
+         * OptimizationOptions
+         * @description Cost and time savings an experiment opts into (ADR 0042). None of them changes what is asked.
+         */
+        OptimizationOptions: {
+            /**
+             * Drop Weak Candidates
+             * @default false
+             */
+            drop_weak_candidates: boolean;
+            /** @default shadow */
+            early_stopping: components["schemas"]["EarlyStopMode"];
+            /**
+             * Reuse Answers
+             * @default false
+             */
+            reuse_answers: boolean;
+            /**
+             * Skip Judge On Hard Fail
+             * @default false
+             */
+            skip_judge_on_hard_fail: boolean;
         };
         /**
          * OptimizationStatus
@@ -7015,6 +7217,20 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** PlannerPreview */
+        PlannerPreview: {
+            advice: components["schemas"]["Advice"];
+            /**
+             * Blockers
+             * @default []
+             */
+            blockers: string[];
+            /** Can Start */
+            can_start: boolean;
+            estimate: components["schemas"]["EstimateRange"];
+            /** Fit */
+            fit: components["schemas"]["FitCheck"][];
         };
         /**
          * PriceSource
@@ -7830,6 +8046,45 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "pending" | "running" | "succeeded" | "failed" | "skipped";
+        /** SavingsOut */
+        SavingsOut: {
+            /** Actual Cost */
+            actual_cost?: string | null;
+            /**
+             * Cache Write Tokens
+             * @default 0
+             */
+            cache_write_tokens: number;
+            /**
+             * Cached Input Tokens
+             * @default 0
+             */
+            cached_input_tokens: number;
+            /**
+             * Caching Used
+             * @default false
+             */
+            caching_used: boolean;
+            /**
+             * Calls Avoided
+             * @default 0
+             */
+            calls_avoided: number;
+            /** Estimated Cost */
+            estimated_cost?: string | null;
+            /**
+             * Judge Skipped
+             * @default 0
+             */
+            judge_skipped: number;
+            /**
+             * Reused Answers
+             * @default 0
+             */
+            reused_answers: number;
+            /** Saved Usd */
+            saved_usd?: string | null;
+        };
         /** ScoreDetail */
         ScoreDetail: {
             /** Evaluator */
@@ -8005,6 +8260,17 @@ export interface components {
          * @enum {string}
          */
         SessionStage: "analyzing" | "testing" | "quick" | "confirming" | "done" | "failed" | "stopped";
+        /** ShadowDecisionOut */
+        ShadowDecisionOut: {
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Subject */
+            subject: string;
+            /** Would Stop At */
+            would_stop_at: number;
+        };
         /**
          * SharedCredentialOut
          * @description A key already added in another project of the same organization, which can be used here too.
@@ -12107,6 +12373,70 @@ export interface operations {
             };
         };
     };
+    experiment_savings_api_v1_projects__project_id__experiments__experiment_id__savings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiment_shadow_decisions_api_v1_projects__project_id__experiments__experiment_id__shadow_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShadowDecisionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_results_api_v1_projects__project_id__external_results_get: {
         parameters: {
             query?: {
@@ -13615,6 +13945,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_projects__project_id__planner_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerPreview"];
+                };
             };
             /** @description Validation Error */
             422: {
