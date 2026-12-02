@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { LINK_CLASS } from "@/components/common/text-link"
+import { cn } from "@/lib/utils"
 import type { GeneratorModel, TaskSpec, TaskSpecOut } from "@/lib/api/types"
 
 import { TESTS_COPY } from "../copy"
@@ -205,7 +207,7 @@ export function TaskSpecCard({ projectId, spec, models, chosen, onChoose, onConf
             <button
               type="button"
               id="generator"
-              className="text-accent text-xs font-medium hover:underline"
+              className={cn(LINK_CLASS, "text-xs")}
               onClick={() => setChangingWriter(true)}
             >
               {TESTS_COPY.changeWriter}

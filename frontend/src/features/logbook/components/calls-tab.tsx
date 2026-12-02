@@ -190,7 +190,7 @@ export function CallsTab({ projectId, options }: { projectId: string; options: L
             choices={(options?.providers ?? []).map((m) => ({ value: m, label: m }))}
           />
           <MultiSelect
-            label="Experiment"
+            label="Test run"
             value={filters.experiment_ids}
             onChange={(v) => set("experiment_ids", v)}
             choices={(options?.experiments ?? []).map((e) => ({

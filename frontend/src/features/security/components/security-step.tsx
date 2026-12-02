@@ -4,10 +4,9 @@
  */
 "use client"
 
-import { ShieldCheck } from "lucide-react"
 import { useState } from "react"
 
-import { EmptyState } from "@/components/common/empty-state"
+import { GateState } from "@/components/common/gate-state"
 import { ErrorMessage } from "@/components/common/error-message"
 import { PageIntro } from "@/components/common/page-intro"
 import { Section } from "@/components/common/section"
@@ -16,11 +15,12 @@ import { Wizard } from "@/components/common/wizard"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { Summary } from "@/components/common/text-link"
 import { useModels } from "@/features/keys/hooks"
 import { useCurrentPrompt } from "@/features/prompt/hooks"
 import { JudgePicker, useChosenJudge } from "@/features/results/components/judge-picker"
 import { useExperiments } from "@/features/run/hooks"
-import { ALL_PROJECT_PAGES, projectHref } from "@/lib/nav"
+import { ALL_PROJECT_PAGES } from "@/lib/nav"
 
 import { GATE_MIN_PASS_RATE, reviewBlocker, reviewSummary } from "../domain"
 import {
@@ -41,7 +41,6 @@ import { ReportView } from "./report"
 import { TryScreen } from "./try-screen"
 
 const PAGE = ALL_PROJECT_PAGES.find((p) => p.key === "security")!
-const PROMPT_PAGE = ALL_PROJECT_PAGES.find((p) => p.key === "prompt")!
 
 function ReviewList({
   projectId,
@@ -235,7 +234,7 @@ export function SecurityStep({ projectId }: { projectId: string }) {
 
   if (prompt.isSuccess && !version)
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
         <PageIntro
           storageKey="security"
           title={PAGE.label}
@@ -244,22 +243,17 @@ export function SecurityStep({ projectId }: { projectId: string }) {
           youGet="a pass rate for each kind of attack and a way to harden the prompt"
           learnMore="security"
         />
-        <EmptyState
-          icon={ShieldCheck}
-          title="No prompt to attack yet"
+        <GateState
+          projectId={projectId}
+          blockedBy="prompt"
           description="Write the instructions you want to test, then come back."
-          action={
-            <Button size="lg" render={<a href={projectHref(projectId, PROMPT_PAGE)} />}>
-              Write your prompt
-            </Button>
-          }
         />
         <TryScreen projectId={projectId} />
       </div>
     )
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="security"
         title={PAGE.label}
@@ -340,7 +334,7 @@ export function SecurityStep({ projectId }: { projectId: string }) {
                     onChange={(next) => setKinds(next)}
                   />
                   <details className="text-sm">
-                    <summary className="min-h-10 cursor-pointer py-2 font-medium">Advanced</summary>
+                    <Summary className="min-h-10 py-2">Advanced</Summary>
                     <div className="flex flex-col gap-3 pt-2">
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor="per">Attacks per kind</Label>

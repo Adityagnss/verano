@@ -6,7 +6,7 @@ What the foundation provides, so a feature can be built without reading the shar
 
 - **Palette**: never change colours in `src/styles/tokens.css`. Use the existing Tailwind tokens (`bg-card`, `text-text-secondary`, `text-lagoon-strong`, `bg-lagoon-soft`, `text-success-strong`, `text-danger-strong`, `ring-border`, ...). shadcn's `--sidebar-*` variables are mapped onto the same palette in `globals.css`.
 - **Names and routes** come from `src/lib/nav.ts`. Never type a page name twice; import it.
-- **Motion**: only to answer an action or show what changed. Use `motion/react` (`motion.div`, `AnimatePresence`) and Magic UI (`NumberTicker`, `AnimatedList`, `BorderBeam`, `AnimatedBeam`, `AnimatedCircularProgressBar` in `@/components/ui/*`). No entrance animation on every section, no hover animation on every card. `MotionProvider` (mounted for you) sets `reducedMotion="user"`; in plain CSS wrap animation in `@media (prefers-reduced-motion: no-preference)`. Use `useReducedMotion()` from `motion/react` when you drive animation by hand.
+- **Motion**: only to answer an action or show what changed. Use `motion/react` (`motion.div`, `AnimatePresence`) and Magic UI (`NumberTicker`, `AnimatedList`, `BorderBeam`, `AnimatedBeam`, `AnimatedCircularProgressBar` in `@/components/ui/*`). No entrance animation on every section, no hover animation on every card. `MotionProvider` (mounted for you) sets `reducedMotion="user"`; in plain CSS wrap animation in `@media (prefers-reduced-motion: no-preference)`. Use `useReducedMotion()` from `motion/react` when you drive animation by hand. Timing comes from the shared tokens: CSS `ease-(--ease-out)` / `duration-(--duration-base)` (`--ease-out`, `--ease-in-out`, `--ease-drawer`; `--duration-press|fast|base|slow|drawer|exit`, in `globals.css`), JS `EASE_OUT` / `DURATION` from `@/lib/motion`. Never `transition-all`.
 - **Responsive**: usable at 1440, 1280, 1024, 768 and 390px, and at 125 to 150% zoom. The page must never scroll sideways. Use `min-w-0` on flex children, `flex-wrap`, `grid sm:grid-cols-2 lg:grid-cols-3`, and `overflow-x-auto` on a wrapper around anything that is wider than a phone (code, wide tables). Tap targets on phones are at least 40px (`min-h-10` / `h-10`; Button `size="lg"` is 40px; `size="sm"` is 28px, so add `className="min-h-10"` for important actions on phones).
 - **Plain language**: sentence case, names say what a thing is, buttons say what happens ("Run the test", not "Submit"), errors say what went wrong and how to fix it.
 - **Accessibility**: visible focus (the primitives already have it), a label on every control, headings in order (one `h1` per page, from `PageIntro`), colour never the only signal.
@@ -108,6 +108,8 @@ An invitation, never a blank panel: icon, title, one sentence, one primary actio
   action={<Button size="lg">Write your prompt</Button>}
 />
 ```
+
+Inside a `Section` (already a card) pass `bare` so it has no frame of its own.
 
 ## ResponsiveTable: `@/components/common/responsive-table`
 

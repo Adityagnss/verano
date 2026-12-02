@@ -6,12 +6,12 @@ export const signedPercent = (value: number) => `${value >= 0 ? "+" : ""}${Math.
 export const RESULTS_COPY = {
   title: "See how each model did",
   subtitle:
-    "Quality and pass rate come from the scoring you approved in step 4. Plain averages over all test cases.",
+    "Quality and pass rate come from the scoring you approved in Approve test cases. Plain averages over all test cases.",
   howItWorks: [
     "Quality: the average score of each answer (0–100%).",
     "Passed: share of test cases where every check passed.",
     "How consistent: same pass/fail across repeated runs (needs 2+ runs).",
-    'Same answer: how alike the answers themselves are across runs. Separate from consistency, and from "same configuration", which only says two experiments were set up identically.',
+    'Same answer: how alike the answers themselves are across runs. Separate from consistency, and from "same configuration", which only says two test runs were set up identically.',
     "Click any test case below to see every model's answer side by side.",
   ],
   tiles: { quality: "Best quality", passRate: "Most passed", cost: "Cheapest per call", speed: "Fastest" },
@@ -31,11 +31,11 @@ export const RESULTS_COPY = {
   tableHeading: "All models side by side",
   tableHint: "The best value in each column is highlighted.",
   loadingCases: "Loading test cases…",
-  none: "No finished experiment yet. Start one in step 5.",
-  experiment: "Experiment",
+  none: "No finished test run yet. Start one on Run the test; results show up as soon as it is scored.",
+  experiment: "Test run",
   scoring: "Scoring…",
   scoringAgain: "Scoring again… the numbers below are from the earlier pass until it finishes.",
-  notScored: "This experiment is still being scored.",
+  notScored: "This test run is still being scored.",
   columns: {
     model: "Model",
     quality: "Quality",
@@ -48,6 +48,10 @@ export const RESULTS_COPY = {
     failed: "Failed calls",
   },
   consistencyHint: "Share of test cases where every run got the same pass/fail result. Needs 2+ runs.",
+  passRateHint:
+    "Share of test cases where every check passed. Answers that could not be judged are left out.",
+  failedHint: "Calls to the model that ended in an error instead of an answer.",
+  needsRuns: "needs 2+ runs",
   stabilityHint:
     "How alike the answers are across repeated runs of the same test case: the largest group of matching answers out of the runs, averaged over cases. Matching means the same text (spacing ignored, or the same JSON). Needs 2+ runs. This is separate from consistency, which compares pass/fail.",
   stability: (stable: number, compared: number) => `${stable} of ${compared} cases identical`,
@@ -123,13 +127,13 @@ export const RESULTS_COPY = {
   judgedCount: (judged: number, total: number) => `${judged} of ${total} judged`,
   rerun: "Re-run with same settings",
   rerunning: "Starting…",
-  rerunHint: "Starts a new experiment with the same prompt, test cases, models and settings.",
+  rerunHint: "Starts a new test run with the same prompt, test cases, models and settings.",
   replication: (same: number, compared: number, name: string) =>
     `Same answer in ${same} of ${compared} calls as "${name}".`,
   replicationSkipped: (count: number) =>
     `${count} calls had nothing to compare with (failed, or not in the other run).`,
   versionChangedWithin:
-    "The provider answered this model under more than one version in this experiment, so differences between runs may come from the provider.",
+    "The provider answered this model under more than one version in this test run, so differences between runs may come from the provider.",
   versionChangedBetween: (model: string, before: string[], after: string[]) =>
     `${model}: the provider's model changed since that run (${before.join(", ")} → ${after.join(", ")}). Different answers may come from that change, not from your settings.`,
   replicationNote:

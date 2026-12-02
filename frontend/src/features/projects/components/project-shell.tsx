@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 
 import { COMMON_COPY } from "@/components/common/copy"
+import { Progress } from "@/components/ui/progress"
 import {
   SidebarContent,
   SidebarFooter,
@@ -66,10 +67,14 @@ function NavLink({
         render={<Link href={href} />}
       >
         <item.icon aria-hidden className={cn(active && "text-lagoon-strong")} />
-        <span>{item.label}</span>
+        <span className="min-w-0 truncate">{item.label}</span>
         {finished ? (
           <>
-            <Check aria-hidden className="text-success-strong ml-auto" strokeWidth={3} />
+            <Check
+              aria-hidden
+              className="text-success-strong ml-auto group-data-[collapsible=icon]:hidden"
+              strokeWidth={3}
+            />
             <span className="sr-only">(done)</span>
           </>
         ) : next && !active ? (
@@ -96,12 +101,17 @@ function ProjectSidebarBody({ projectId, pathname }: { projectId: string; pathna
           <p className="truncate text-sm font-semibold" title={project?.name}>
             {project?.name ?? COMMON_COPY.loading}
           </p>
-          <p className="text-text-secondary text-xs">
+          <p className="text-text-secondary text-xs tabular-nums">
             {COMMON_COPY.stepsDone(doneCount, guided.length)} · {formatCost(cost?.cost)} spent
           </p>
+          <Progress
+            value={guided.length ? Math.round((doneCount / guided.length) * 100) : 0}
+            aria-label={COMMON_COPY.stepsDone(doneCount, guided.length)}
+            className="*:data-[slot=progress-track]:bg-chart-track mt-2"
+          />
         </div>
         {NAV_GROUPS.map((group) => (
-          <SidebarGroup key={group.id}>
+          <SidebarGroup key={group.id} className="py-1">
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
               {itemsOf(group.id).map((item) => (

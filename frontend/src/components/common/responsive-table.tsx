@@ -21,6 +21,7 @@ import type { ReactNode } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
+import { TermHint } from "./term-hint"
 import { useBreakpoint } from "./use-breakpoint"
 
 export type ResponsiveColumn<Row> = {
@@ -32,6 +33,18 @@ export type ResponsiveColumn<Row> = {
   align?: "left" | "right"
   /** Leave this column out of the cards. */
   hideOnCards?: boolean
+  /** A short explanation of a jargon header, opened from a "?" next to it. */
+  hint?: string
+}
+
+function HeaderLabel<Row>({ column }: { column: ResponsiveColumn<Row> }) {
+  if (!column.hint) return <>{column.header}</>
+  return (
+    <span className="inline-flex items-center gap-1">
+      {column.header}
+      <TermHint term={column.header} hint={column.hint} />
+    </span>
+  )
 }
 
 export function ResponsiveTable<Row>({
@@ -66,7 +79,9 @@ export function ResponsiveTable<Row>({
                 .filter((column) => column !== title && !column.hideOnCards)
                 .map((column) => (
                   <div key={column.id} className="col-span-2 grid grid-cols-subgrid">
-                    <dt className="text-text-muted">{column.header}</dt>
+                    <dt className="text-text-muted">
+                      <HeaderLabel column={column} />
+                    </dt>
                     <dd className="min-w-0 text-right break-words">{column.cell(row)}</dd>
                   </div>
                 ))}
@@ -84,7 +99,7 @@ export function ResponsiveTable<Row>({
           <TableRow>
             {columns.map((column) => (
               <TableHead key={column.id} className={cn(column.align === "right" && "text-right")}>
-                {column.header}
+                <HeaderLabel column={column} />
               </TableHead>
             ))}
           </TableRow>

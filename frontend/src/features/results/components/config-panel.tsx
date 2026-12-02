@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ErrorMessage } from "@/components/common/error-message"
 import { Section } from "@/components/common/section"
+import { LINK_CLASS } from "@/components/common/text-link"
 import type { ExperimentOut } from "@/lib/api/types"
 import { RESULTS_COPY } from "../copy"
 import { useReplication, useRerun } from "../hooks"
@@ -88,7 +89,7 @@ export function ConfigPanel({
           {same.map((e, index) => (
             <span key={e.id}>
               {index > 0 ? ", " : ""}
-              <Link href={`/projects/${projectId}/results?experiment=${e.id}`} className="text-accent">
+              <Link href={`/projects/${projectId}/results?experiment=${e.id}`} className={LINK_CLASS}>
                 {e.name}
               </Link>
             </span>
@@ -96,7 +97,7 @@ export function ConfigPanel({
           . {CONFIG_LAYERS.wording}
         </p>
       ) : (
-        <p className="text-text-muted text-sm">No other experiment in this project has this configuration.</p>
+        <p className="text-text-muted text-sm">No other test run in this project has this configuration.</p>
       )}
       <ErrorMessage error={rerun.error} />
       {replication.data ? (
@@ -170,7 +171,7 @@ export function ConfigPanel({
           <Item label="Configuration fingerprint">
             <code className="text-xs break-all">{c.hash}</code>
           </Item>
-          <Item label="Experiment id">
+          <Item label="Test run id">
             <code className="text-xs">{experiment.id}</code>
           </Item>
           <Item label="Libraries">

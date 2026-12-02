@@ -107,6 +107,5 @@ export const DATA_COPY = {
     `rows ${rows.join(", ")}${count > rows.length ? ` and ${count - rows.length} more` : ""}`,
   importRows: (count: number) => `Import ${count.toLocaleString()} answers`,
   remove: "Remove",
-  generateForMe: "I don't have data, generate it for me",
   next: "Next: test cases",
 }

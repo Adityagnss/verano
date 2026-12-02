@@ -25,6 +25,7 @@ import { type ReactNode, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { DURATION, EASE_OUT } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 export type WizardStep = {
@@ -144,7 +145,7 @@ export function Wizard({
             initial={{ opacity: 0, x: offset }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -offset }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
             className="flex flex-col gap-4"
           >
             <div>

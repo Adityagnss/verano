@@ -153,7 +153,7 @@ export function AnalysisTab({
       {analysis && totals && totals.answers === 0 ? (
         <EmptyState
           title="Nothing to analyse"
-          description="No answers match these filters. Loosen a filter, or run an experiment first."
+          description="No answers match these filters. Loosen a filter, or start a test run first."
         />
       ) : null}
       {analysis && totals && totals.answers > 0 ? (

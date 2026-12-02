@@ -20,15 +20,13 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "bg-card border-border flex flex-col gap-1 rounded-xl border px-5 py-4",
+        "bg-card border-border flex min-w-0 flex-col gap-1 rounded-xl border p-4 sm:px-5",
         winner && "border-marigold/60 bg-marigold-soft/50",
       )}
     >
       <span className="text-text-secondary text-sm">{label}</span>
-      <span className="text-[1.6rem] leading-tight font-semibold [font-stretch:87.5%] tabular-nums">
-        {value}
-      </span>
-      {detail ? <span className="text-text-secondary truncate text-sm">{detail}</span> : null}
+      <span className="text-2xl leading-tight font-semibold [font-stretch:87.5%] tabular-nums">{value}</span>
+      {detail ? <span className="text-text-secondary truncate text-xs">{detail}</span> : null}
     </div>
   )
 }

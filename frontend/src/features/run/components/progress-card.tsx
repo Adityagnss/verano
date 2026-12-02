@@ -1,6 +1,7 @@
 /** Live progress of one experiment: per model, calls done out of total, failures and cost so far. */
 "use client"
 
+import { CircleCheck } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ExperimentOut } from "@/lib/api/types"
 import { formatCost } from "@/lib/format"
+import { SUCCESS_POP } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 import { RUN_COPY } from "../copy"
@@ -56,7 +58,10 @@ function ScoringBar({ done, total }: { done: number; total: number }) {
         role="progressbar"
         aria-valuenow={share}
       >
-        <div className="bg-lagoon h-full rounded-full transition-all" style={{ width: `${share}%` }} />
+        <div
+          className="bg-lagoon h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
+          style={{ width: `${share}%` }}
+        />
       </div>
     </div>
   )
@@ -112,7 +117,14 @@ export function ProgressCard({ projectId, experiment, onCancel, cancelling }: Pr
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {experiment.name}
-          <StatusBadge tone={TONE[experiment.status] ?? "neutral"}>
+          <StatusBadge
+            tone={TONE[experiment.status] ?? "neutral"}
+            icon={
+              experiment.status === "completed" ? (
+                <CircleCheck className={SUCCESS_POP} aria-hidden />
+              ) : undefined
+            }
+          >
             {RUN_COPY.status[experiment.status]}
           </StatusBadge>
         </CardTitle>
@@ -177,7 +189,10 @@ export function ProgressCard({ projectId, experiment, onCancel, cancelling }: Pr
                 aria-valuenow={share}
               >
                 <div
-                  className={cn("h-full rounded-full transition-all", finished ? "bg-success" : "bg-lagoon")}
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none",
+                    finished ? "bg-success" : "bg-lagoon",
+                  )}
                   style={{ width: `${share}%` }}
                 />
               </div>

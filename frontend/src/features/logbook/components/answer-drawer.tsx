@@ -11,6 +11,7 @@ import type { ReactNode } from "react"
 
 import { ErrorMessage } from "@/components/common/error-message"
 import { StatusBadge } from "@/components/common/status-badge"
+import { Summary } from "@/components/common/text-link"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatParams } from "@/lib/config"
@@ -246,9 +247,7 @@ export function AnswerDrawer({
                 hint="What the model actually received, after your variables and input file were filled in."
               >
                 <details>
-                  <summary className="text-lagoon-strong cursor-pointer text-sm font-medium">
-                    Show the prompt
-                  </summary>
+                  <Summary className="text-sm">Show the prompt</Summary>
                   <div className="mt-2 flex flex-col gap-2">
                     {data.rendered_system_prompt ? (
                       <>

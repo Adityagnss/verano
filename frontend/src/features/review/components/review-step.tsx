@@ -276,7 +276,7 @@ export function AgreementMeter({
             className="bg-muted h-2 overflow-hidden rounded-full"
           >
             <div
-              className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${warn ? "bg-danger-strong" : "bg-success-strong"}`}
+              className={`h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none ${warn ? "bg-danger-strong" : "bg-success-strong"}`}
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -443,7 +443,7 @@ export function ReviewStep({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="review"
         title="Review answers"
@@ -478,7 +478,7 @@ export function ReviewStep({ projectId }: { projectId: string }) {
                 className="bg-muted h-2 overflow-hidden rounded-full"
               >
                 <div
-                  className="bg-lagoon-strong h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+                  className="bg-lagoon-strong h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
                   style={{
                     width: `${progress.data.assigned ? Math.round((progress.data.done / progress.data.assigned) * 100) : 0}%`,
                   }}

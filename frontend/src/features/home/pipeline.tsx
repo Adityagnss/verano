@@ -1,6 +1,8 @@
 /**
- * The signature moment: six nodes (Keys to Improve) joined by animated beams. A beam runs only between two
- * finished nodes. Each node links to its page. Under 768px it becomes a vertical timeline without beams.
+ * The guided path on Home: the same seven steps as the sidebar (from `STEPS`), each linking to its
+ * page with its state in the link name. From 768px the nodes sit in a row joined by animated beams
+ * (a beam runs only between two finished steps). On phones it is one compact row of numbered dots
+ * plus "Step 3 of 7 · Approve test cases", so the next action stays on the first screen.
  */
 "use client"
 
@@ -14,21 +16,32 @@ import { cn } from "@/lib/utils"
 
 import { PIPELINE, type NodeKey, type NodeState } from "./home-logic"
 
-const STATE_TEXT: Record<NodeState, string> = { done: "Done", current: "Up next", todo: "To do" }
+const STATE_TEXT: Record<NodeState, string> = {
+  done: "Done",
+  current: "Up next",
+  todo: "To do",
+  optional: "Optional",
+}
 
-function Dot({ state, index }: { state: NodeState; index: number }) {
+function Dot({ state, index, small = false }: { state: NodeState; index: number; small?: boolean }) {
   return (
     <span
       className={cn(
-        "flex size-12 items-center justify-center rounded-full text-sm font-semibold ring-2",
+        "flex items-center justify-center rounded-full font-semibold tabular-nums ring-2",
+        small ? "size-7 text-xs" : "size-12 text-sm",
         state === "done" && "bg-success-soft text-success-strong ring-success",
         state === "current" && "bg-lagoon ring-lagoon text-white",
         state === "todo" && "bg-card text-text-muted ring-border",
+        state === "optional" && "bg-card text-text-muted ring-border-strong ring-1",
       )}
     >
-      {state === "done" ? <Check className="size-5" aria-hidden /> : index + 1}
+      {state === "done" ? <Check className={small ? "size-3.5" : "size-5"} aria-hidden /> : index + 1}
     </span>
   )
+}
+
+function linkName(label: string, state: NodeState): string {
+  return `${label}: ${STATE_TEXT[state]}`
 }
 
 export function Pipeline({ base, states }: { base: string; states: Record<NodeKey, NodeState> }) {
@@ -38,35 +51,51 @@ export function Pipeline({ base, states }: { base: string; states: Record<NodeKe
   const refs = useMemo(() => PIPELINE.map(() => createRef<HTMLSpanElement>()), [])
 
   if (!wide) {
+    const currentIndex = PIPELINE.findIndex((node) => states[node.key] === "current")
+    const current = currentIndex >= 0 ? PIPELINE[currentIndex] : null
+    const doneCount = PIPELINE.filter((node) => states[node.key] === "done").length
     return (
-      <ol aria-label="Your progress" className="flex flex-col">
-        {PIPELINE.map((node, i) => (
-          <li key={node.key} className="relative flex gap-4 pb-6 last:pb-0">
-            {i < PIPELINE.length - 1 ? (
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-12 bottom-0 left-6 w-0.5 -translate-x-1/2",
-                  states[node.key] === "done" && states[PIPELINE[i + 1].key] === "done"
-                    ? "bg-success"
-                    : "bg-border",
-                )}
-              />
-            ) : null}
-            <Link
-              href={`${base}/${node.segment}`}
-              className="flex min-h-12 items-center gap-4 rounded-lg"
-              aria-label={`${node.label}: ${STATE_TEXT[states[node.key]]}`}
-            >
-              <Dot state={states[node.key]} index={i} />
-              <span className="flex flex-col">
-                <span className="font-medium">{node.label}</span>
-                <span className="text-text-secondary text-xs">{STATE_TEXT[states[node.key]]}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm">
+          {current ? (
+            <>
+              <span className="text-text-secondary tabular-nums">
+                Step {currentIndex + 1} of {PIPELINE.length}
+              </span>{" "}
+              · <span className="font-medium">{current.label}</span>
+            </>
+          ) : (
+            <span className="font-medium tabular-nums">
+              {doneCount} of {PIPELINE.length} steps done
+            </span>
+          )}
+        </p>
+        <ol aria-label="Your progress" className="flex items-center justify-between">
+          {PIPELINE.map((node, i) => (
+            <li key={node.key} className="flex flex-1 items-center last:flex-none">
+              <Link
+                href={`${base}/${node.segment}`}
+                aria-label={linkName(node.label, states[node.key])}
+                title={node.label}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full"
+              >
+                <Dot state={states[node.key]} index={i} small />
+              </Link>
+              {i < PIPELINE.length - 1 ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-0.5 min-w-1 flex-1",
+                    states[node.key] === "done" && states[PIPELINE[i + 1].key] === "done"
+                      ? "bg-success"
+                      : "bg-border",
+                  )}
+                />
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </div>
     )
   }
 
@@ -77,13 +106,13 @@ export function Pipeline({ base, states }: { base: string; states: Record<NodeKe
           <li key={node.key} className="min-w-0 flex-1">
             <Link
               href={`${base}/${node.segment}`}
-              aria-label={`${node.label}: ${STATE_TEXT[states[node.key]]}`}
+              aria-label={linkName(node.label, states[node.key])}
               className="flex flex-col items-center gap-2 rounded-lg py-1 text-center"
             >
               <span ref={refs[i]} className="rounded-full">
                 <Dot state={states[node.key]} index={i} />
               </span>
-              <span className="text-sm font-medium">{node.label}</span>
+              <span className="min-h-10 text-sm leading-5 font-medium text-balance">{node.label}</span>
               <span className="text-text-secondary text-xs">{STATE_TEXT[states[node.key]]}</span>
             </Link>
           </li>

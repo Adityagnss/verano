@@ -38,7 +38,7 @@ export function DataStep({ projectId }: { projectId: string }) {
   const shown = kinds.length ? kinds : KINDS
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="data"
         title={PAGE.label}
@@ -128,11 +128,6 @@ export function DataStep({ projectId }: { projectId: string }) {
           },
         ]}
       />
-      {hasData ? null : (
-        <Button variant="link" className="min-h-10 self-start px-0" onClick={next}>
-          {DATA_COPY.generateForMe}
-        </Button>
-      )}
     </div>
   )
 }

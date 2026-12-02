@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Summary } from "@/components/common/text-link"
 import type { CandidateOut } from "@/lib/api/types"
 
 import { IMPROVE_COPY } from "../copy"
@@ -102,7 +103,7 @@ export function CandidateCard({
           ))}
         </ul>
         <details className="text-sm">
-          <summary className="text-accent cursor-pointer">{IMPROVE_COPY.fullPrompt}</summary>
+          <Summary>{IMPROVE_COPY.fullPrompt}</Summary>
           <div className="mt-2 flex flex-col gap-2">
             {candidate.system_template ? (
               <PromptText label={IMPROVE_COPY.systemPrompt} text={candidate.system_template} />

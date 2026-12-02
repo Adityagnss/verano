@@ -26,7 +26,7 @@ export function GuidePage({ projectId }: { projectId: string }) {
   const notes = usePromptNotes()
   const base = `/projects/${projectId}/guide`
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="guide"
         title={PAGE.label}
