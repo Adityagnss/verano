@@ -68,7 +68,10 @@ class ProviderResponse(BaseModel):
     output_tokens: int
     # Parts of the counts above, when the provider reports them (None: not reported)
     cached_input_tokens: int | None = None
+    cache_write_tokens: int | None = None
     reasoning_tokens: int | None = None
+    # The cost LiteLLM itself reported for the call, when it did (None: not reported)
+    cost_reported: Decimal | None = None
     model: str | None = None
     headers: dict[str, str] = {}
 

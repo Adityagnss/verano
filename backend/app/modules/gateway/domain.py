@@ -76,6 +76,44 @@ def compute_cost(
     return (Decimal(input_tokens) * input_price_per_mtok + Decimal(output_tokens) * output_price_per_mtok) / PER_MILLION
 
 
+def compute_call_cost(
+    input_tokens: int,
+    output_tokens: int,
+    cache_read_tokens: int,
+    cache_write_tokens: int,
+    input_price_per_mtok: Decimal | None,
+    output_price_per_mtok: Decimal | None,
+    cache_read_price_per_mtok: Decimal | None = None,
+    cache_write_price_per_mtok: Decimal | None = None,
+) -> Decimal | None:
+    """Usage-based cost. `input_tokens` includes the cached parts: the rest is billed at the input price, cache
+    reads and writes at their own price, each falling back to the input price (never to zero) when unknown."""
+    if input_price_per_mtok is None or output_price_per_mtok is None:
+        return None
+    read_price = input_price_per_mtok if cache_read_price_per_mtok is None else cache_read_price_per_mtok
+    write_price = input_price_per_mtok if cache_write_price_per_mtok is None else cache_write_price_per_mtok
+    read = min(max(cache_read_tokens, 0), input_tokens)
+    write = min(max(cache_write_tokens, 0), input_tokens - read)
+    plain = input_tokens - read - write
+    total = (
+        Decimal(plain) * input_price_per_mtok
+        + Decimal(read) * read_price
+        + Decimal(write) * write_price
+        + Decimal(output_tokens) * output_price_per_mtok
+    )
+    return total / PER_MILLION
+
+
+@dataclass(frozen=True)
+class CachePlan:
+    """Whether marking or reusing the shared prompt prefix pays off for a run (ADR 0042)."""
+
+    pays_off: bool
+    prefix_key: str
+    prefix_tokens: int
+    reason: str
+
+
 def should_retry(error: AppError, attempt: int, max_attempts: int) -> bool:
     return error.retryable and attempt < max_attempts
 
