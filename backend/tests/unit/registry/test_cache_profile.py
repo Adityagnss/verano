@@ -5,9 +5,9 @@ from decimal import Decimal
 import pytest
 
 from app.core import litellm_prices
-from app.modules.registry.domain import CACHE_DEFAULTS, OTHER_CACHE_DEFAULTS, ProfileDraft, build_profile
+from app.modules.registry.domain import CACHE_DEFAULTS, OTHER_CACHE_DEFAULTS, build_profile
 from app.modules.registry.plugins.litellm_metadata import lookup_metadata
-from app.modules.registry.schemas import CachingStyle, ModelMetadata, ModelOverride, RawModel
+from app.modules.registry.schemas import CachingStyle, ModelMetadata, ModelOverride, ProfileDraft, RawModel
 from tests.unit.registry.test_domain import CATALOG, spec
 
 pytestmark = [pytest.mark.unit, pytest.mark.registry]
