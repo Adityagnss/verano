@@ -174,6 +174,7 @@ class ExperimentService:
             snapshot=self._snapshot(plan.profiles),
             estimate=estimate.model_dump(mode="json"),
             budget_cap=body.budget_cap,
+            optimization=body.optimization.model_dump(mode="json"),
             total_calls=estimate.calls,
             created_by=principal.user_id if principal else None,
         )

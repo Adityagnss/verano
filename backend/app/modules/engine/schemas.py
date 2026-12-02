@@ -91,6 +91,33 @@ class ModelRun(BaseModel):
         return {name: normalize_params(params) for name, params in overrides.items()}
 
 
+class ReservationStatus(StrEnum):
+    HELD = "held"
+    SETTLED = "settled"
+    RELEASED = "released"
+    AMBIGUOUS = "ambiguous"
+
+
+class StopKind(StrEnum):
+    STOP_RUNS = "stop_runs"
+    DROP_CANDIDATE = "drop_candidate"
+
+
+class EarlyStopMode(StrEnum):
+    OFF = "off"
+    SHADOW = "shadow"
+    ON = "on"
+
+
+class OptimizationOptions(BaseModel):
+    """Cost and time savings an experiment opts into (ADR 0042). None of them changes what is asked."""
+
+    reuse_answers: bool = False
+    skip_judge_on_hard_fail: bool = False
+    early_stopping: EarlyStopMode = EarlyStopMode.SHADOW
+    drop_weak_candidates: bool = False
+
+
 class ExperimentCreate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     dataset_version_id: uuid.UUID | None = None
@@ -107,6 +134,7 @@ class ExperimentCreate(BaseModel):
     prompt_id: uuid.UUID | None = None
     # test only this many of the cases (the same ones every time); used by Improve's quick check
     sample_size: int | None = Field(default=None, ge=1)
+    optimization: OptimizationOptions = OptimizationOptions()
 
 
 class ResumeRequest(BaseModel):
@@ -214,6 +242,7 @@ class ExperimentOut(BaseModel):
     config: dict[str, Any]
     estimate: dict[str, Any] | None
     budget_cap: Decimal | None
+    optimization: OptimizationOptions = OptimizationOptions()
     total_calls: int
     stop_reason: str | None
     progress: list[ModelProgress]

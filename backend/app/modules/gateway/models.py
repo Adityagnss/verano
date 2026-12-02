@@ -44,8 +44,13 @@ class LLMCall(IdMixin, CreatedAtMixin, Base):
     input_tokens: Mapped[int | None]
     output_tokens: Mapped[int | None]
     cached_input_tokens: Mapped[int | None]
+    cache_write_tokens: Mapped[int | None]
     reasoning_tokens: Mapped[int | None]
+    # `cost` stays the usage-based cost; the two below are the pre-call estimate and what the provider reported
     cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    cost_estimated: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    cost_reported: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    price_version: Mapped[str | None] = mapped_column(String(64))
     latency_ms: Mapped[int | None]
     ttft_ms: Mapped[int | None]
     attempts: Mapped[int]

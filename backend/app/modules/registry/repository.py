@@ -31,6 +31,14 @@ UPSERT_REFRESHED = (
     "input_price_per_mtok",
     "output_price_per_mtok",
     "price_source",
+    "caching_style",
+    "min_cache_prefix_tokens",
+    "cache_ttl_seconds",
+    "cache_read_price_per_mtok",
+    "cache_write_price_per_mtok",
+    "batch_input_price_per_mtok",
+    "batch_output_price_per_mtok",
+    "price_version",
     "discovered_at",
 )
 

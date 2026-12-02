@@ -125,6 +125,12 @@ class Settings(BaseSettings):
     dedupe_similarity: float = 0.92
     engine_chunk_size: int = 50
     engine_provider_concurrency: int = 8
+    litellm_use_builtin_prices: bool = True
+    fit_abuse_ceiling_tokens: int = 4_000_000
+    cache_share_advice_threshold: float = 0.5
+    max_tokens_suggestion_margin: float = 1.25
+    engine_reservation_default_output_tokens: int = 4096
+    answer_cache_enabled: bool = True
     engine_chunk_timeout_s: float = 1_800.0
     judge_concurrency: int = 24
     evaluation_timeout_s: float = 3_600.0
