@@ -210,7 +210,14 @@ class PromptService:
         inputs = dict.fromkeys(info.required_inputs, "") | (sample_inputs or {})
         messages = render(templates.system_template, templates.user_template, inputs)
         profiles = await self._registry.profiles(project_id, model_profile_ids)
-        fits = context_fits(messages, profiles, max_tokens, self._settings.token_estimate_chars_per_token)
+        fits = context_fits(
+            messages,
+            profiles,
+            max_tokens,
+            self._settings.token_estimate_chars_per_token,
+            self._settings.engine_reservation_default_output_tokens,
+            self._settings.fit_abuse_ceiling_tokens,
+        )
         return PromptCheck(
             shape=info.shape,
             variables=info.variables,
