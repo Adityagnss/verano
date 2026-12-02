@@ -9,12 +9,16 @@ from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 
 from app.core.container import ContainerDep
+from app.core.database import SessionDep
+from app.core.errors import NotFound
 from app.core.events import sse_response
 from app.core.pagination import Page, PageDep
 from app.core.security import CurrentPrincipal
 from app.modules.engine.dependencies import ExperimentServiceDep
 from app.modules.engine.live import stream_experiment
 from app.modules.engine.options import RunOptionsOut
+from app.modules.engine.repository import EngineRepository
+from app.modules.engine.savings import savings
 from app.modules.engine.schemas import (
     ExperimentCreate,
     ExperimentEstimate,
@@ -22,6 +26,8 @@ from app.modules.engine.schemas import (
     ResumeRequest,
     TestCaseRunOut,
 )
+from app.modules.engine.shadow import shadow_decisions
+from app.modules.planner.schemas import SavingsOut, ShadowDecisionOut
 from app.modules.projects.dependencies import ProjectScope
 
 router = APIRouter(prefix="/projects/{project_id}/experiments", tags=["experiments"])
@@ -110,3 +116,22 @@ async def experiment_events(
     """Live progress as Server-Sent Events: one event whenever the run's numbers or state change, until it ends."""
     await service.get(project.id, experiment_id)  # 404 before streaming starts
     return sse_response(stream_experiment(container, project.id, experiment_id))
+
+
+@router.get(f"{EXPERIMENT}/savings")
+async def experiment_savings(experiment_id: uuid.UUID, project: ProjectScope, session: SessionDep) -> SavingsOut:
+    """What the run saved: calls avoided, cached tokens, estimated against actual cost."""
+    experiment = await EngineRepository(session).experiment(experiment_id, project.id)
+    if experiment is None:
+        raise NotFound("This experiment doesn't exist in this project.")
+    return await savings(session, experiment)
+
+
+@router.get(f"{EXPERIMENT}/shadow-decisions")
+async def experiment_shadow_decisions(
+    experiment_id: uuid.UUID, project: ProjectScope, session: SessionDep
+) -> list[ShadowDecisionOut]:
+    """Where early stopping stopped or would have stopped a model's runs, or dropped a weak candidate."""
+    if await EngineRepository(session).experiment(experiment_id, project.id) is None:
+        raise NotFound("This experiment doesn't exist in this project.")
+    return await shadow_decisions(session, experiment_id)
