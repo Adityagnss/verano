@@ -151,6 +151,12 @@ class ModelMetadata(BaseModel):
     output_price_per_mtok: Decimal | None = None
     supported_parameters: list[str] | None = None
     supports_system_messages: bool | None = None
+    caching_style: CachingStyle | None = None
+    cache_read_price_per_mtok: Decimal | None = None
+    cache_write_price_per_mtok: Decimal | None = None
+    batch_input_price_per_mtok: Decimal | None = None
+    batch_output_price_per_mtok: Decimal | None = None
+    price_version: str | None = None
 
 
 class PriceSource(StrEnum):

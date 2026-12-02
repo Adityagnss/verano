@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import TypeVar
 
 from app.modules.registry.schemas import (
+    CachingStyle,
     Capability,
     ChatRule,
     ListingSpec,
@@ -30,6 +31,18 @@ T = TypeVar("T")
 PER_MILLION = Decimal(1_000_000)
 PRICE_UNIT_TO_PER_MILLION = {"per_token": PER_MILLION, "per_million_tokens": Decimal(1)}
 ZERO = Decimal(0)
+
+# Per-provider caching defaults, keyed by LiteLLM prefix: (minimum cacheable prefix in tokens, cache lifetime in
+# seconds). These are conservative DEFAULTS, not provider guarantees: minimums differ by model (Anthropic 1024 to
+# 4096, Gemini 1024 to 4096) and lifetimes are best effort. A `model_overrides.yaml` entry wins per model; a
+# provider not listed uses `OTHER_CACHE_DEFAULTS`. Overridable data, so no provider names are needed in the code.
+CACHE_DEFAULTS: dict[str, tuple[int, int]] = {
+    "anthropic": (2048, 300),
+    "openai": (1024, 600),
+    "gemini": (4096, 300),
+    "vertex_ai": (4096, 300),
+}
+OTHER_CACHE_DEFAULTS = (1024, 300)
 
 
 def first_known(*values: T | None) -> T | None:
@@ -177,6 +190,9 @@ def build_profile(
     parameters = build_parameters(catalog, spec, raw, metadata, override, max_output)
     input_price, output_price, source = resolve_price(spec, raw, metadata, override)
     system_prompt = first_known(metadata.supports_system_messages if metadata else None, True)
+    caching_style = first_known(override.caching_style, metadata.caching_style if metadata else None, CachingStyle.NONE)
+    default_prefix, default_ttl = CACHE_DEFAULTS.get(spec.litellm_prefix, OTHER_CACHE_DEFAULTS)
+    caches = caching_style is not CachingStyle.NONE
     return ProfileDraft(
         model_name=raw.id,
         display_name=raw.display_name or raw.id,
@@ -192,6 +208,22 @@ def build_profile(
         input_price_per_mtok=input_price,
         output_price_per_mtok=output_price,
         price_source=source,
+        caching_style=caching_style or CachingStyle.NONE,
+        min_cache_prefix_tokens=first_known(override.min_cache_prefix_tokens, default_prefix if caches else None),
+        cache_ttl_seconds=first_known(override.cache_ttl_seconds, default_ttl if caches else None),
+        cache_read_price_per_mtok=first_known(
+            override.cache_read_price_per_mtok, metadata.cache_read_price_per_mtok if metadata else None
+        ),
+        cache_write_price_per_mtok=first_known(
+            override.cache_write_price_per_mtok, metadata.cache_write_price_per_mtok if metadata else None
+        ),
+        batch_input_price_per_mtok=first_known(
+            override.batch_input_price_per_mtok, metadata.batch_input_price_per_mtok if metadata else None
+        ),
+        batch_output_price_per_mtok=first_known(
+            override.batch_output_price_per_mtok, metadata.batch_output_price_per_mtok if metadata else None
+        ),
+        price_version=first_known(override.price_version, metadata.price_version if metadata else None),
     )
 
 
