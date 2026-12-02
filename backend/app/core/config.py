@@ -143,6 +143,10 @@ class Settings(BaseSettings):
     agreement_min_raw: float = 0.8
     agreement_min_kappa: float = 0.6
     compare_min_cases: int = 10
+    # Early stopping (ADR 0042): never decide below these, at this confidence
+    stopping_min_runs: int = 2
+    stopping_min_cases: int = 20
+    stopping_confidence: float = 0.95
     stored_answer_max_chars: int = 200_000
     judge_cache_enabled: bool = True
     judge_cache_recent_size: int = 2_048

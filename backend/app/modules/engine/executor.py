@@ -43,6 +43,7 @@ from app.modules.engine.models import Experiment, TestCaseRun
 from app.modules.engine.repository import EngineRepository
 from app.modules.engine.schemas import ExperimentStatus, RunStatus
 from app.modules.engine.service import ExperimentService
+from app.modules.engine.shadow import EarlyStopping
 from app.modules.gateway.dependencies import build_gateway
 from app.modules.gateway.schemas import CallContext, CallPurpose, Message
 from app.modules.gateway.service import GatewayService
@@ -89,6 +90,7 @@ class ChunkExecutor:
         self._experiments = experiments
         self._jobs = jobs
         self._lock = asyncio.Lock()
+        self._stopping = EarlyStopping(session, settings)  # early stopping (ADR 0042)
 
     @classmethod
     def from_container(cls, session: AsyncSession, container: Container) -> "ChunkExecutor":
@@ -329,6 +331,7 @@ class ChunkExecutor:
             await self._session.commit()
             await self._check_budget(experiment)
             await self._session.commit()
+            await self._stopping.after_call(experiment, row)  # early stopping hook (ADR 0042)
 
     @staticmethod
     def _rendered(messages: list[Message]) -> dict[str, Any]:
