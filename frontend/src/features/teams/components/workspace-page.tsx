@@ -40,7 +40,7 @@ export function WorkspacePage() {
   const active = tabs.includes(tab) ? tab : "Teammates"
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-2">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="workspace"
         title="Workspace"

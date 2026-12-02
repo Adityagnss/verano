@@ -60,6 +60,7 @@ export function TradeoffTable({ models, ranked = true }: { models: ModelMetricsO
     {
       id: "pass",
       header: c.passRate,
+      hint: RESULTS_COPY.passRateHint,
       cell: (m) => <Best on={best(m, "pass_rate")}>{percent(m.pass_rate)}</Best>,
     },
     ...(compared
@@ -67,6 +68,7 @@ export function TradeoffTable({ models, ranked = true }: { models: ModelMetricsO
           {
             id: "vs",
             header: RESULTS_COPY.vsBest,
+            hint: RESULTS_COPY.vsBestHint,
             cell: (m: ModelMetricsOut) =>
               m.vs_best ? (
                 <span
@@ -91,16 +93,21 @@ export function TradeoffTable({ models, ranked = true }: { models: ModelMetricsO
     {
       id: "consistency",
       header: c.consistency,
-      cell: (m) => <Best on={best(m, "consistency")}>{percent(m.consistency)}</Best>,
+      hint: RESULTS_COPY.consistencyHint,
+      cell: (m) =>
+        m.consistency === null ? (
+          <span className="text-text-muted">{RESULTS_COPY.needsRuns}</span>
+        ) : (
+          <Best on={best(m, "consistency")}>{percent(m.consistency)}</Best>
+        ),
     },
     {
       id: "stability",
       header: c.stability,
+      hint: RESULTS_COPY.stabilityHint,
       cell: (m) =>
         m.stability === null ? (
-          <span className="text-text-muted" title={RESULTS_COPY.stabilityHint}>
-            needs 2+ runs
-          </span>
+          <span className="text-text-muted">{RESULTS_COPY.needsRuns}</span>
         ) : (
           <span title={RESULTS_COPY.stability(m.stable_cases, m.compared_cases)}>
             {percent(m.stability)}
@@ -132,6 +139,7 @@ export function TradeoffTable({ models, ranked = true }: { models: ModelMetricsO
     {
       id: "failed",
       header: c.failed,
+      hint: RESULTS_COPY.failedHint,
       cell: (m) => (
         <span className={cn("tabular-nums", m.failed_calls ? "text-danger-strong font-semibold" : undefined)}>
           {m.failed_calls}

@@ -7,11 +7,11 @@
 
 import { CircleCheck, Info } from "lucide-react"
 import { useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import { EmptyState } from "@/components/common/empty-state"
+import { GateState } from "@/components/common/gate-state"
+import { Summary } from "@/components/common/text-link"
 import { ErrorMessage } from "@/components/common/error-message"
 import { ComparisonDetail } from "@/features/results/components/comparison-detail"
 import { PageActions } from "@/components/common/page-actions"
@@ -26,6 +26,7 @@ import { NativeSelect } from "@/components/ui/select"
 import { JudgePicker, useChosenJudge } from "@/features/results/components/judge-picker"
 import { useExperiments } from "@/features/run/hooks"
 import { ALL_PROJECT_PAGES } from "@/lib/nav"
+import { SUCCESS_POP } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 import { IMPROVE_COPY } from "../copy"
@@ -99,17 +100,23 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
     })
   }
 
+  const intro = (hasContent: boolean) => (
+    <PageIntro
+      storageKey="improve"
+      title={PAGE.label}
+      what={IMPROVE_COPY.what}
+      whenToUse={IMPROVE_COPY.whenToUse}
+      youGet={IMPROVE_COPY.youGet}
+      learnMore="improve"
+      hasContent={hasContent}
+    />
+  )
   if (experiments.data && finished.length === 0)
     return (
-      <EmptyState
-        title={IMPROVE_COPY.title}
-        description={IMPROVE_COPY.none}
-        action={
-          <Link href={`/projects/${projectId}/run`} className="text-accent text-sm">
-            →
-          </Link>
-        }
-      />
+      <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
+        {intro(false)}
+        <GateState projectId={projectId} blockedBy="run" description={IMPROVE_COPY.none} />
+      </div>
     )
 
   async function acceptWinner() {
@@ -157,16 +164,8 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
       ? (confirmed.holdout_quality ?? 0) - (data?.baseline_holdout_quality ?? 0)
       : null
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
-      <PageIntro
-        storageKey="improve"
-        title={PAGE.label}
-        what={IMPROVE_COPY.what}
-        whenToUse={IMPROVE_COPY.whenToUse}
-        youGet={IMPROVE_COPY.youGet}
-        learnMore="improve"
-        hasContent={Boolean(data)}
-      />
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
+      {intro(Boolean(data))}
       <Section title={IMPROVE_COPY.settingsHeading} description={IMPROVE_COPY.subtitle}>
         <div className="flex w-full flex-col gap-1.5 sm:max-w-md">
           <Label htmlFor="experiment">{IMPROVE_COPY.experiment}</Label>
@@ -185,9 +184,7 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
         </div>
         {!data || stopped ? (
           <details>
-            <summary className="text-accent min-h-10 cursor-pointer py-2 text-sm">
-              {IMPROVE_COPY.advanced}
-            </summary>
+            <Summary className="min-h-10 py-2 text-sm">{IMPROVE_COPY.advanced}</Summary>
             <div className="flex w-full flex-col gap-1 pt-2 sm:max-w-md">
               <JudgePicker
                 projectId={projectId}
@@ -238,7 +235,7 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
           )}
         >
           {better ? (
-            <CircleCheck className="mt-0.5 size-5 shrink-0" />
+            <CircleCheck className={cn("mt-0.5 size-5 shrink-0", SUCCESS_POP)} aria-hidden />
           ) : (
             <Info className="text-text-muted mt-0.5 size-5 shrink-0" />
           )}

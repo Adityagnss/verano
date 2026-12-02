@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Summary } from "@/components/common/text-link"
 import type { CaseResultOut, EvaluatorConfigIn, EvaluatorSetVersionOut } from "@/lib/api/types"
 
 import { RESULTS_COPY } from "../copy"
@@ -144,7 +145,7 @@ function PanelBody({
   return (
     <Section title={RESULTS_COPY.judgingHeading} description={RESULTS_COPY.judgingHint}>
       <details className="group">
-        <summary className="text-accent cursor-pointer text-sm">{RESULTS_COPY.judgingOpen}</summary>
+        <Summary className="min-h-10 text-sm">{RESULTS_COPY.judgingOpen}</Summary>
         <div className="mt-3 flex flex-col gap-4">
           <JudgePicker projectId={projectId} id="panel-judge" picked={picked || stored} onPick={setPicked} />
           {judged.map((e) => {

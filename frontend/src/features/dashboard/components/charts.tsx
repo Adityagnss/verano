@@ -9,6 +9,8 @@
 
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 
+import { Summary } from "@/components/common/text-link"
+import { useChartAnimation } from "@/components/common/use-chart-animation"
 import {
   type ChartConfig,
   ChartContainer,
@@ -79,6 +81,7 @@ export function ModelBars({
 }
 
 export function TrendChart({ trends, models }: { trends: Trend[]; models: string[] }) {
+  const anim = useChartAnimation()
   const labels = trends[0]?.points ?? []
   const config: ChartConfig = Object.fromEntries(
     trends.map((t, i) => [`m${i}`, { label: t.model, color: colorOf(models, t.model) }]),
@@ -88,7 +91,7 @@ export function TrendChart({ trends, models }: { trends: Trend[]; models: string
     ...Object.fromEntries(trends.map((t, i) => [`m${i}`, t.points[index]?.value ?? null])),
   }))
   return (
-    <figure className="flex flex-col gap-3" aria-label="Pass rate by experiment">
+    <figure className="flex flex-col gap-3" aria-label="Pass rate by test run">
       <ChartContainer config={config} className="aspect-[4/3] w-full sm:aspect-video">
         <LineChart data={data} margin={{ left: 0, right: 12, top: 8 }}>
           <CartesianGrid vertical={false} />
@@ -116,17 +119,18 @@ export function TrendChart({ trends, models }: { trends: Trend[]; models: string
               strokeWidth={2}
               dot={{ r: 4 }}
               connectNulls
+              {...anim}
             />
           ))}
         </LineChart>
       </ChartContainer>
       <details className="text-sm">
-        <summary className="text-lagoon-strong cursor-pointer font-medium">Show as a table</summary>
+        <Summary>Show as a table</Summary>
         <div className="overflow-x-auto pt-2">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="text-text-secondary">
-                <th className="py-1 pr-4 font-medium">Experiment</th>
+                <th className="py-1 pr-4 font-medium">Test run</th>
                 {trends.map((t) => (
                   <th key={t.model} className="py-1 pr-4 font-medium">
                     {t.model}

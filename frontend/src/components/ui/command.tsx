@@ -55,9 +55,11 @@ function CommandDialog({
       </DialogHeader>
       <DialogContent
         className={cn(
-          "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
+          // Opened by keyboard many times a day: no open/close animation.
+          "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0 transition-none",
           className
         )}
+        overlayClassName="transition-none"
         showCloseButton={showCloseButton}
       >
         {children}

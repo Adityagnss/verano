@@ -1,6 +1,13 @@
-/** Pure rules for project Home: which pipeline nodes are done, which one is current, and the single best next step. */
-export type NodeKey = "keys" | "prompt" | "tests" | "run" | "results" | "improve"
-export type NodeState = "done" | "current" | "todo"
+/**
+ * Pure rules for project Home: which guided steps are done, which one is current, and the single
+ * best next step. The steps are the sidebar's (`STEPS` from `src/lib/steps.ts`), so Home and the
+ * sidebar always show the same seven, with the same names. "Add examples" is optional: it is
+ * never the current step, only done or optional.
+ */
+import { STEPS, type StepKey } from "@/lib/steps"
+
+export type NodeKey = StepKey
+export type NodeState = "done" | "current" | "todo" | "optional"
 
 export type Completion = {
   keys: boolean
@@ -12,14 +19,17 @@ export type Completion = {
   improve: boolean
 }
 
-export const PIPELINE: { key: NodeKey; label: string; segment: string }[] = [
-  { key: "keys", label: "Keys", segment: "keys" },
-  { key: "prompt", label: "Prompt", segment: "prompt" },
-  { key: "tests", label: "Cases", segment: "tests" },
-  { key: "run", label: "Run", segment: "run" },
-  { key: "results", label: "Results", segment: "results" },
-  { key: "improve", label: "Improve", segment: "improve" },
-]
+/** Steps that can be skipped. */
+export const OPTIONAL_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(["data"])
+
+export const PIPELINE: { key: NodeKey; label: string; segment: string; optional: boolean }[] = STEPS.map(
+  (step) => ({
+    key: step.key,
+    label: step.label,
+    segment: step.segment,
+    optional: OPTIONAL_STEPS.has(step.key),
+  }),
+)
 
 export const EMPTY_COMPLETION: Completion = {
   keys: false,
@@ -31,12 +41,13 @@ export const EMPTY_COMPLETION: Completion = {
   improve: false,
 }
 
-/** The first unfinished node is current; later ones are to do. */
+/** The first unfinished required step is current; later ones are to do; optional ones stay optional. */
 export function nodeStates(done: Completion): Record<NodeKey, NodeState> {
   let currentTaken = false
   const out = {} as Record<NodeKey, NodeState>
   for (const node of PIPELINE) {
     if (done[node.key]) out[node.key] = "done"
+    else if (node.optional) out[node.key] = "optional"
     else if (!currentTaken) {
       out[node.key] = "current"
       currentTaken = true
@@ -47,7 +58,7 @@ export function nodeStates(done: Completion): Record<NodeKey, NodeState> {
 
 export type NextStep = { segment: string; title: string; why: string; action: string }
 
-const NEXT: Record<NodeKey, NextStep> = {
+const NEXT: Record<Exclude<NodeKey, "data">, NextStep> = {
   keys: {
     segment: "keys",
     title: "Connect a model provider",
@@ -87,8 +98,8 @@ const NEXT: Record<NodeKey, NextStep> = {
 }
 
 export function nextStep(done: Completion): NextStep | null {
-  const current = PIPELINE.find((n) => !done[n.key])
-  return current ? NEXT[current.key] : null
+  const current = PIPELINE.find((n) => !n.optional && !done[n.key])
+  return current ? NEXT[current.key as Exclude<NodeKey, "data">] : null
 }
 
 export const DONE_STEP: NextStep = {

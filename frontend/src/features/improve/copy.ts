@@ -23,7 +23,7 @@ export const IMPROVE_COPY = {
   currentPrompt: "Your current prompt",
   bestCandidate: "Best candidate",
   difference: (d: string) => `Difference${d}`,
-  none: "Run an experiment and wait for its results first (steps 5 and 6).",
+  none: "Run the test and wait for its results first. Improving starts from a finished, scored test run.",
   experiment: "Improve from",
   start: "Find what's failing and suggest fixes",
   startHint: "Costs a few model calls plus the candidate test runs, on the same models you tested.",

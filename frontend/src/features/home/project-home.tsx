@@ -1,4 +1,7 @@
-/** Project Home: the pipeline, one "Next step" card, four side cards and the last three runs. */
+/**
+ * Project Home: the one "Next step" card first, then the guided path (the sidebar's seven steps),
+ * then the optional modules under a quieter "More when you are ready" heading, and the last three runs.
+ */
 "use client"
 
 import {
@@ -11,8 +14,9 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 
+import { PageIntro } from "@/components/common/page-intro"
 import { StatusBadge } from "@/components/common/status-badge"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApps } from "@/features/apps/hooks"
 import { useExperiments } from "@/features/run/hooks"
@@ -20,6 +24,7 @@ import { useStats } from "@/features/traffic/hooks"
 import { useCostSummary, useProject, useStepCompletion } from "@/features/projects/hooks"
 import { formatCost } from "@/lib/format"
 import { ALL_PROJECT_PAGES } from "@/lib/nav"
+import { cn } from "@/lib/utils"
 
 import { DONE_STEP, EMPTY_COMPLETION, nextStep, nodeStates, type CardState } from "./home-logic"
 import { Pipeline } from "./pipeline"
@@ -46,10 +51,10 @@ function SideCard({
   return (
     <Link
       href={href}
-      className="bg-card ring-border hover:ring-lagoon/40 flex min-h-24 flex-col gap-2 rounded-xl p-4 ring-1"
+      className="bg-card ring-border hover:ring-lagoon/40 flex min-h-20 flex-col gap-1.5 rounded-xl p-4 ring-1"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 font-medium">
+        <span className="flex items-center gap-2 text-sm font-medium">
           <Icon className="text-lagoon-strong size-4" aria-hidden />
           {title}
         </span>
@@ -79,25 +84,20 @@ export function ProjectHome({ projectId }: { projectId: string }) {
   const traffic = stats.data?.total ?? 0
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{project.data?.name ?? "Project"}</h1>
-        <p className="text-text-secondary text-sm">
-          Home: your progress from connecting models to a proven better prompt.
-        </p>
-      </header>
-
-      <section aria-label="Progress" className="bg-card ring-border rounded-2xl p-5 ring-1 sm:p-6">
-        {completion.isLoading ? (
-          <Skeleton className="h-24 w-full" />
-        ) : (
-          <Pipeline base={base} states={states} />
-        )}
-      </section>
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
+      <PageIntro
+        storageKey="home"
+        title={project.data?.name ?? "Project"}
+        what="Home: your progress from connecting models to a proven better prompt."
+        whenToUse="you open a project and want to know what to do next"
+        youGet="the one next step, how far you are on the guided path, and your latest runs"
+        learnMore="home"
+        hasContent
+      />
 
       <section
         aria-labelledby="next-step"
-        className="bg-lagoon-soft flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        className="bg-lagoon-soft flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6"
       >
         <div className="min-w-0">
           <p className="text-lagoon-strong text-xs font-semibold tracking-wide uppercase">Next step</p>
@@ -106,41 +106,60 @@ export function ProjectHome({ projectId }: { projectId: string }) {
           </h2>
           <p className="text-text-secondary mt-1 max-w-xl text-sm">{next.why}</p>
         </div>
-        <Button size="lg" className="min-h-10 shrink-0" render={<Link href={`${base}/${next.segment}`} />}>
+        <Link
+          href={`${base}/${next.segment}`}
+          className={cn(buttonVariants({ size: "lg" }), "min-h-10 shrink-0")}
+        >
           {next.action}
           <ArrowRight className="size-4" aria-hidden />
-        </Button>
+        </Link>
       </section>
 
-      <section aria-label="More ways to test" className="grid gap-3 sm:grid-cols-2">
-        <SideCard
-          href={`${base}/apps`}
-          icon={MessageSquareText}
-          title={pageLabel("apps")}
-          text="Test a chatbot, API or RAG app you already run."
-          state={appCount > 0 ? "in progress" : "not started"}
-        />
-        <SideCard
-          href={`${base}/traffic`}
-          icon={Radio}
-          title={pageLabel("traffic")}
-          text="Turn real questions from your users into tests."
-          state={traffic > 0 ? "in progress" : "not started"}
-        />
-        <SideCard
-          href={`${base}/security`}
-          icon={ShieldCheck}
-          title={pageLabel("security")}
-          text="Try common attacks on your prompt."
-          state={done.prompt ? "ready" : "not started"}
-        />
-        <SideCard
-          href={`${base}/review`}
-          icon={ClipboardCheck}
-          title={pageLabel("review")}
-          text="Mark answers good or bad to see if the judge agrees with you."
-          state={done.results ? "ready" : "not started"}
-        />
+      <section aria-label="Progress" className="bg-card border-border rounded-xl border p-4 sm:p-6">
+        {completion.isLoading ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <Pipeline base={base} states={states} />
+        )}
+      </section>
+
+      <section aria-labelledby="more-ways" className="flex flex-col gap-3">
+        <div>
+          <h2 id="more-ways" className="text-text-secondary text-sm font-semibold">
+            More when you are ready
+          </h2>
+          <p className="text-text-muted text-xs">Optional checks for later, once a test has run.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SideCard
+            href={`${base}/apps`}
+            icon={MessageSquareText}
+            title={pageLabel("apps")}
+            text="Test a chatbot, API or RAG app you already run."
+            state={appCount > 0 ? "in progress" : "not started"}
+          />
+          <SideCard
+            href={`${base}/traffic`}
+            icon={Radio}
+            title={pageLabel("traffic")}
+            text="Turn real questions from your users into tests."
+            state={traffic > 0 ? "in progress" : "not started"}
+          />
+          <SideCard
+            href={`${base}/security`}
+            icon={ShieldCheck}
+            title={pageLabel("security")}
+            text="Try common attacks on your prompt."
+            state={done.prompt ? "ready" : "not started"}
+          />
+          <SideCard
+            href={`${base}/review`}
+            icon={ClipboardCheck}
+            title={pageLabel("review")}
+            text="Mark answers good or bad to see if the judge agrees with you."
+            state={done.results ? "ready" : "not started"}
+          />
+        </div>
       </section>
 
       <section aria-labelledby="recent-runs" className="flex flex-col gap-2">

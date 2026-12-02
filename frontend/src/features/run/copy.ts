@@ -7,7 +7,8 @@ export const RUN_COPY = {
   whenToUse: "your test cases are approved and you are ready to compare models",
   youGet: "answers, scores, cost and speed for each model, ready to compare",
   settingsHeading: "Settings and cost",
-  settingsHint: "The defaults are fine for most tests. Nothing is spent until you press Start experiment.",
+  settingsHint:
+    "The defaults are fine for most tests. Nothing is spent until you press Start experiment, which starts the test run.",
   title: "Run your test cases on each model",
   subtitle:
     "Every test case is sent to every chosen model. Run a model more than once to see how consistent it is. You see the cost before anything starts.",
@@ -17,7 +18,7 @@ export const RUN_COPY = {
     "Check the cost preview and set a budget cap if you like.",
     "Results are scored automatically when the run finishes.",
     "You set the model, prompt, test cases and settings. Verano locks and records the versions, a fingerprint of the configuration, cost, tokens and time. The provider controls the model snapshot, hardware and routing, which Verano records but cannot guarantee.",
-    "Runs set up the same way get the same fingerprint, so Results can tell you when two experiments are replicable. That is not a promise of identical answers.",
+    "Runs set up the same way get the same fingerprint, so Results can tell you when two test runs are replicable. That is not a promise of identical answers.",
   ],
   modelsHeading: "Choose models and settings",
   versionLabel: "Prompt version to test",
@@ -38,11 +39,11 @@ export const RUN_COPY = {
   },
   replicabilityHint:
     "Repeatable makes answers as alike as the provider allows, but it is not a guarantee. To check: after the run, open Results and press Re-run with same settings; it compares the answers call by call.",
-  modelsHint: "The models you ticked in step 1. Untick any you want to leave out of this run.",
-  previewHint: "Nothing is spent until you press Start experiment.",
+  modelsHint: "The models you ticked in Connect models. Untick any you want to leave out of this run.",
+  previewHint: "Nothing is spent until you press Start experiment, which starts the test run.",
   runningHint: "Updates live while the models answer.",
-  notApproved: "Approve your test cases first (step 4).",
-  noModels: "Pick the models to compare in step 1.",
+  notApproved: "The models are tested on approved test cases. Check and approve them first.",
+  noModels: "Pick the models to compare first, on Connect models.",
   columns: { model: "Model", runs: "Runs", temperature: "Temperature", maxTokens: "Max reply tokens" },
   modelsHint2:
     "Temperature 0 and a fixed seed are filled in where a model accepts them, so a run can be repeated. Clear a box to use the provider's own default.",
@@ -61,7 +62,7 @@ export const RUN_COPY = {
   fields: {
     seed: {
       label: "Seed",
-      hint: "Makes repeats more likely to match, but providers don't guarantee it. With several runs, run 2 uses seed + 1, run 3 seed + 2, and so on, so repeating the experiment sends every run the same seed again.",
+      hint: "Makes repeats more likely to match, but providers don't guarantee it. With several runs, run 2 uses seed + 1, run 3 seed + 2, and so on, so repeating the test run sends every run the same seed again.",
     },
     top_p: {
       label: "Top P",
@@ -90,10 +91,10 @@ export const RUN_COPY = {
     `Scoring is about ${percent}% of this run. Identical answers are judged only once.`,
   total: "Estimated total",
   unknown: "Price unknown",
-  busy: "An experiment is still running. Start another when it has finished.",
+  busy: "A test run is still running. Start another when it has finished.",
   start: "Start experiment",
   starting: "Starting…",
-  runningHeading: "Latest experiment",
+  runningHeading: "Latest test run",
   status: {
     draft: "Draft",
     planned: "Planned",

@@ -7,6 +7,7 @@ import { useState } from "react"
 import { ErrorMessage } from "@/components/common/error-message"
 import { StatusBadge } from "@/components/common/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { LINK_CLASS } from "@/components/common/text-link"
 import { api, call } from "@/lib/api/client"
 import type { AppCallOut } from "@/lib/api/types"
 
@@ -75,12 +76,7 @@ export function AppCalls({
   const calls = useRecordedCalls(projectId, experimentId, runId, open)
   return (
     <div className="mt-2 text-xs">
-      <button
-        type="button"
-        className="text-accent font-medium hover:underline"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+      <button type="button" className={LINK_CLASS} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? CALLS_COPY.close : CALLS_COPY.open}
       </button>
       {open ? (

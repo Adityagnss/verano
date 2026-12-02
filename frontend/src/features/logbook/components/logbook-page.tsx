@@ -9,8 +9,8 @@ import { BarChart3, ListTree, Table2 } from "lucide-react"
 import { useState } from "react"
 
 import { PageIntro } from "@/components/common/page-intro"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ALL_PROJECT_PAGES } from "@/lib/nav"
-import { cn } from "@/lib/utils"
 
 import { useAnswers } from "../hooks"
 import { LOGBOOK_COPY } from "../copy"
@@ -36,7 +36,7 @@ export function LogbookPage({ projectId }: { projectId: string }) {
   const options = useLogOptions(projectId)
   const answers = useAnswers(projectId, EMPTY_FILTERS, { sort: "time", order: "desc", offset: 0, limit: 1 })
   return (
-    <div className="mx-auto flex w-full max-w-[112rem] min-w-0 flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="logbook"
         title={PAGE.label}
@@ -46,45 +46,40 @@ export function LogbookPage({ projectId }: { projectId: string }) {
         learnMore="logbook"
         hasContent={(answers.data?.total ?? 0) > 0}
       />
-      <div role="tablist" aria-label="History views" className="flex flex-wrap gap-2">
-        {TABS.map(({ key, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "flex min-h-10 items-center gap-2 rounded-xl px-4 py-2.5 text-left text-sm ring-1 transition-colors",
-              tab === key
-                ? "bg-lagoon-soft ring-lagoon/30 text-lagoon-strong"
-                : "bg-card ring-border hover:bg-subtle",
-            )}
-          >
-            <Icon className="size-4 shrink-0" />
-            <span className="flex flex-col leading-tight">
-              <span className="font-semibold">{LOGBOOK_COPY.tabs[key]}</span>
-              <span className="text-text-muted hidden text-xs font-normal sm:inline">
-                {LOGBOOK_COPY.tabHints[key]}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-      {tab === "answers" ? (
-        <AnswersTab
-          projectId={projectId}
-          options={options.data}
-          filters={filters}
-          onFilters={setFilters}
-          paging={paging}
-          onPaging={setPaging}
-        />
-      ) : null}
-      {tab === "analysis" ? (
-        <AnalysisTab projectId={projectId} options={options.data} filters={filters} onFilters={setFilters} />
-      ) : null}
-      {tab === "calls" ? <CallsTab projectId={projectId} options={options.data} /> : null}
+      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-3">
+        <div className="flex flex-col gap-2">
+          <TabsList variant="line" aria-label="History views" className="max-w-full overflow-x-auto">
+            {TABS.map(({ key, icon: Icon }) => (
+              <TabsTrigger key={key} value={key} className="min-h-10 flex-none px-3">
+                <Icon aria-hidden />
+                {LOGBOOK_COPY.tabs[key]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <p className="text-text-secondary text-sm">{LOGBOOK_COPY.tabHints[tab]}</p>
+        </div>
+        <TabsContent value="answers">
+          <AnswersTab
+            projectId={projectId}
+            options={options.data}
+            filters={filters}
+            onFilters={setFilters}
+            paging={paging}
+            onPaging={setPaging}
+          />
+        </TabsContent>
+        <TabsContent value="analysis">
+          <AnalysisTab
+            projectId={projectId}
+            options={options.data}
+            filters={filters}
+            onFilters={setFilters}
+          />
+        </TabsContent>
+        <TabsContent value="calls">
+          <CallsTab projectId={projectId} options={options.data} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 /**
- * Step 2, Prompt: two optional text areas (at least one filled), default parameters and a
- * live check on the right. Saving always creates a new version; the previous ones stay.
+ * Write your prompt: two optional text areas (at least one filled) with the {{ variables }} hint
+ * right above them, model settings in a collapsed "optional" disclosure, and a live check on the
+ * right. Saving always creates a new version; the previous ones stay.
  */
 "use client"
 
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Summary } from "@/components/common/text-link"
 import { useModels } from "@/features/keys/hooks"
 import { useFirstCase } from "@/features/tests/hooks"
 import type { PromptVersionOut } from "@/lib/api/types"
@@ -130,7 +132,7 @@ export function PromptStep({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="prompt"
         title={PAGE.label}
@@ -139,40 +141,7 @@ export function PromptStep({ projectId }: { projectId: string }) {
         youGet={PROMPT_COPY.intro.youGet}
         learnMore="prompt"
         hasContent={current.data !== undefined && current.data !== null}
-        primaryAction={
-          <Sheet>
-            <SheetTrigger render={<Button variant="outline" size="lg" className="min-h-10" />}>
-              {PROMPT_COPY.helpButton}
-            </SheetTrigger>
-            <SheetContent className="overflow-y-auto p-4">
-              <SheetHeader>
-                <SheetTitle>{PROMPT_COPY.helpButton}</SheetTitle>
-                <SheetDescription>{PROMPT_COPY.variablesLine}</SheetDescription>
-              </SheetHeader>
-              <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
-                {PROMPT_COPY.howItWorks.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              <a
-                href={`/projects/${projectId}/guide`}
-                className="text-lagoon-strong min-h-10 text-sm font-medium underline"
-              >
-                {PROMPT_COPY.openGuide}
-              </a>
-              <a
-                href={docsUrl("prompt")}
-                target="_blank"
-                rel="noreferrer"
-                className="text-lagoon-strong min-h-10 text-sm underline"
-              >
-                Learn more
-              </a>
-            </SheetContent>
-          </Sheet>
-        }
       />
-      <p className="text-text-secondary -mt-3 text-sm">{PROMPT_COPY.variablesLine}</p>
       <ErrorMessage error={current.error} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Section
@@ -186,6 +155,38 @@ export function PromptStep({ projectId }: { projectId: string }) {
               </StatusBadge>
             ) : null
           }
+          action={
+            <Sheet>
+              <SheetTrigger render={<Button variant="outline" className="min-h-10" />}>
+                {PROMPT_COPY.helpButton}
+              </SheetTrigger>
+              <SheetContent className="overflow-y-auto p-4">
+                <SheetHeader>
+                  <SheetTitle>{PROMPT_COPY.helpButton}</SheetTitle>
+                  <SheetDescription>{PROMPT_COPY.variablesLine}</SheetDescription>
+                </SheetHeader>
+                <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
+                  {PROMPT_COPY.howItWorks.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                <a
+                  href={`/projects/${projectId}/guide`}
+                  className="text-lagoon-strong min-h-10 text-sm font-medium underline"
+                >
+                  {PROMPT_COPY.openGuide}
+                </a>
+                <a
+                  href={docsUrl("prompt")}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-lagoon-strong min-h-10 text-sm underline"
+                >
+                  Learn more
+                </a>
+              </SheetContent>
+            </Sheet>
+          }
         >
           <PromptDrafter
             projectId={projectId}
@@ -198,7 +199,7 @@ export function PromptStep({ projectId }: { projectId: string }) {
             }
           />
           {current.data ? null : (
-            <div className="flex max-w-sm flex-col gap-1.5">
+            <div className="flex max-w-xl flex-col gap-1.5">
               <Label htmlFor="name">{PROMPT_COPY.name}</Label>
               <Input
                 id="name"
@@ -208,6 +209,9 @@ export function PromptStep({ projectId }: { projectId: string }) {
               />
             </div>
           )}
+          <p className="bg-subtle text-text-secondary rounded-lg px-3 py-2 text-xs">
+            {PROMPT_COPY.variablesLine}
+          </p>
           {(["system_template", "user_template"] as const).map((field) => (
             <div key={field} className="flex flex-col gap-1.5">
               <Label htmlFor={field}>
@@ -226,9 +230,11 @@ export function PromptStep({ projectId }: { projectId: string }) {
               />
             </div>
           ))}
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">{PROMPT_COPY.parameters}</h3>
-            <div className="grid max-w-md grid-cols-2 gap-3">
+          <details open={Boolean(draft.temperature || draft.max_tokens) || undefined}>
+            <Summary className="min-h-10 text-sm">{PROMPT_COPY.parameters}</Summary>
+            <fieldset className="grid max-w-xl gap-3 pt-2 sm:grid-cols-2">
+              <legend className="sr-only">{PROMPT_COPY.parameters}</legend>
+              <p className="text-text-secondary text-xs sm:col-span-2">{PROMPT_COPY.parametersHint}</p>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="temperature">{PROMPT_COPY.temperature}</Label>
                 <Input
@@ -251,8 +257,8 @@ export function PromptStep({ projectId }: { projectId: string }) {
                   onChange={set("max_tokens")}
                 />
               </div>
-            </div>
-          </div>
+            </fieldset>
+          </details>
           {current.data ? (
             <div className="flex max-w-xl flex-col gap-1.5">
               <Label htmlFor="change_reason">{PROMPT_COPY.changeReason}</Label>
@@ -305,9 +311,9 @@ export function PromptStep({ projectId }: { projectId: string }) {
                       </div>
                       {changes && counts ? (
                         <details className="text-xs">
-                          <summary className="text-accent cursor-pointer">
+                          <Summary>
                             {PROMPT_COPY.whatChanged(parent?.version ?? 0, counts.added, counts.removed)}
-                          </summary>
+                          </Summary>
                           <div className="mt-2">
                             <DiffView lines={changes} />
                           </div>
