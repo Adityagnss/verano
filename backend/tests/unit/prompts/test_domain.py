@@ -7,6 +7,7 @@ import pytest
 
 from app.core.errors import ValidationFailed
 from app.modules.gateway.schemas import Message
+from app.modules.planner.counting import count_text_tokens
 from app.modules.prompts.domain import analyze, context_fits, render, tool_warnings
 from app.modules.prompts.schemas import USER_MESSAGE_INPUT, PromptShape
 from app.modules.registry.schemas import ModelProfileOut, PriceSource
@@ -83,7 +84,12 @@ def profile(context_window: int | None) -> ModelProfileOut:
 def test_context_fit_counts_the_reply_budget_and_treats_unknown_windows_as_unknown() -> None:
     messages = [Message(role="user", content="x" * 400)]
     fits = context_fits(messages, [profile(200), profile(50), profile(None)], max_tokens=50, chars_per_token=4)
-    assert [(fit.estimated_tokens, fit.fits) for fit in fits] == [(151, True), (151, False), (151, None)]
+    prompt = count_text_tokens("mock/m", ["x" * 400], 4)  # the planner's counter: the model's tokenizer when known
+    assert [(fit.estimated_tokens, fit.fits) for fit in fits] == [
+        (prompt + 50, prompt + 50 <= 200),
+        (prompt + 50, False),
+        (prompt + 50, None),
+    ]
 
 
 def test_an_attached_file_becomes_the_user_message_fills_its_variable_or_is_appended() -> None:

@@ -384,6 +384,7 @@ class ChunkExecutor:
             await self._session.commit()
             await self._check_budget(experiment)
             await self._session.commit()
+            await self._stopping.after_call(experiment, row)  # early stopping hook (ADR 0042)
 
     # Optimization (ADR 0042): answer reuse and budget reservation ---------------------------------------------
 

@@ -19,9 +19,11 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.ids import uuid7
 from app.modules.engine.models import Experiment, StopDecision, TestCaseRun
 from app.modules.engine.savings import EARLY_STOPPED
 from app.modules.engine.schemas import EarlyStopMode, OptimizationOptions, RunStatus, StopKind
@@ -52,16 +54,24 @@ async def recorded(session: AsyncSession, experiment_id: uuid.UUID, kind: StopKi
 async def record_decision(
     session: AsyncSession, experiment_id: uuid.UUID, kind: StopKind, subject: str, would_stop_at: int, reason: str
 ) -> bool:
-    """One row per subject; False when it was already recorded."""
+    """One row per subject; False when it was already recorded. Chunks run in separate sessions, so the check
+    alone could race: the unique index decides, and a second insert is ignored."""
     if await recorded(session, experiment_id, kind, subject):
         return False
-    session.add(
-        StopDecision(
-            experiment_id=experiment_id, kind=kind, subject=subject, would_stop_at=would_stop_at, reason=reason[:2000]
+    inserted = await session.execute(
+        insert(StopDecision)
+        .values(
+            id=uuid7(),
+            experiment_id=experiment_id,
+            kind=kind,
+            subject=subject,
+            would_stop_at=would_stop_at,
+            reason=reason[:2000],
         )
+        .on_conflict_do_nothing()
+        .returning(StopDecision.id)
     )
-    await session.flush()
-    return True
+    return inserted.scalar_one_or_none() is not None
 
 
 async def shadow_decisions(session: AsyncSession, experiment_id: uuid.UUID) -> list[ShadowDecisionOut]:

@@ -83,8 +83,9 @@ async def savings(session: AsyncSession, experiment: Experiment) -> SavingsOut:
 
 
 async def _saved(session: AsyncSession, experiment_id: uuid.UUID, reused: int) -> Decimal | None:
-    """Money not spent on reused answers: their number times the average cost of the experiment's own model
-    calls, only when every one of those calls has a known cost. Nothing reused, or any unknown: None."""
+    """Money not spent on reused answers: their number times the average cost of the experiment's own live model
+    calls (never the reused runs themselves), only when every one of those calls has a known cost. Nothing reused,
+    or any unknown: None."""
     if not reused:
         return None
     count, known, total = (
@@ -92,7 +93,7 @@ async def _saved(session: AsyncSession, experiment_id: uuid.UUID, reused: int) -
             select(func.count(), func.count(TestCaseRun.cost), func.sum(TestCaseRun.cost)).where(
                 TestCaseRun.experiment_id == experiment_id,
                 TestCaseRun.status == RunStatus.SUCCEEDED,
-                TestCaseRun.params["reused"].astext.is_distinct_from("true"),
+                TestCaseRun.attempts > 0,  # a reused run (attempts = 0, cost 0) is not a sample of a call's cost
             )
         )
     ).one()
