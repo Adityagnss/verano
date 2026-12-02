@@ -57,6 +57,8 @@ from app.modules.evaluation.schemas import JudgeChoice
 from app.modules.evaluation.service import EvaluatorSetService
 from app.modules.gateway.domain import PASSTHROUGH_PARAMETERS, filter_params
 from app.modules.generator.repository import TaskSpecRepository
+from app.modules.planner.schemas import PlannerPreview
+from app.modules.planner.service import PlannerService
 from app.modules.projects.schemas import ProjectOut
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
@@ -147,6 +149,23 @@ class ExperimentService:
         plan = await self._plan_inputs(project.id, body)
         return self._estimate(plan, body)
 
+    def _planner(self) -> "PlannerService":
+        return PlannerService(self._session, self._settings, self._registry)
+
+    async def planner_preview(self, project: ProjectOut, body: ExperimentCreate) -> PlannerPreview:
+        """The planner's preview for a request: no side effects, no model call (ADR 0042)."""
+        plan = await self._plan_inputs(project.id, body)
+        return await self._planner().preview(
+            project.id,
+            plan.prompt,
+            plan.items,
+            plan.profiles,
+            plan.columns,
+            plan.response_format,
+            body.budget_cap,
+            self._estimate(plan, body),
+        )
+
     async def start(
         self,
         project_id: uuid.UUID,
@@ -156,6 +175,10 @@ class ExperimentService:
         prompt_version_id: uuid.UUID | None = None,
     ) -> ExperimentOut:
         plan = await self._plan_inputs(project_id, body, prompt_version_id)
+        # planner hook (ADR 0042): refuse a request that cannot run, before anything is stored or called
+        await self._planner().enforce(
+            project_id, plan.prompt, plan.items, plan.profiles, plan.columns, plan.response_format, body.budget_cap
+        )
         estimate = self._estimate(plan, body)
         evaluator_set_version_id = plan.evaluator_set_version_id
         if body.judge is not None and body.judge != plan.stored_judge:
