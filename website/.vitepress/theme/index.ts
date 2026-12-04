@@ -2,6 +2,9 @@ import DefaultTheme from "vitepress/theme"
 import type { Theme } from "vitepress"
 import Layout from "./Layout.vue"
 import Diagram from "./Diagram.vue"
+// The app's fonts, self-hosted from npm like in the app: no font service is contacted.
+import "@fontsource-variable/instrument-sans/standard.css"
+import "@fontsource-variable/jetbrains-mono"
 import "./custom.css"
 import "./polish.css"
 

@@ -1,21 +1,20 @@
 /** The cost as a range, with the price list it came from and the budget held for the run. */
-import Link from "next/link"
-
 import type { ExperimentEstimate } from "@/lib/api/types"
 import { LINK_CLASS } from "@/components/common/text-link"
 import { formatCost } from "@/lib/format"
+import { docsUrl } from "@/lib/nav"
 
 import { OPT_COPY } from "../copy"
 
-export function EstimateRange({ estimate, projectId }: { estimate: ExperimentEstimate; projectId: string }) {
+export function EstimateRange({ estimate }: { estimate: ExperimentEstimate }) {
   if (!estimate.cost_known)
     return (
       <div className="text-xs">
         <p className="text-warning-strong">
           {OPT_COPY.unknownPrice}.{" "}
-          <Link href={`/projects/${projectId}/keys`} className={`${LINK_CLASS} underline`}>
+          <a href={docsUrl("run")} target="_blank" rel="noreferrer" className={`${LINK_CLASS} underline`}>
             {OPT_COPY.setPrice}
-          </Link>
+          </a>
         </p>
         <p className="text-text-muted">{OPT_COPY.setPriceHint}</p>
       </div>

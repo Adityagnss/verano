@@ -28,11 +28,36 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-/** Placeholder docs address; change it here and every "Learn more" link follows. */
-export const DOCS_BASE_URL = "https://docs.verano.example"
+/** The public docs site; `NEXT_PUBLIC_VERANO_DOCS_URL` points a self-hosted copy elsewhere. */
+export const DOCS_BASE_URL = process.env.NEXT_PUBLIC_VERANO_DOCS_URL ?? "https://adityagnss.github.io/verano"
+
+/** The docs page each "Learn more" slug opens; a slug without its own page opens the overview. */
+const DOCS_PAGES: Record<string, string> = {
+  home: "get-started/",
+  guide: "get-started/user-journeys",
+  projects: "get-started/quickstart",
+  keys: "get-started/quickstart",
+  data: "guides/write-a-prompt-from-documents",
+  tests: "reference/checks",
+  review: "how-it-works",
+  prompt: "how-it-works",
+  run: "guides/control-cost",
+  results: "how-it-works",
+  improve: "guides/improve-a-prompt",
+  apps: "guides/test-your-own-app",
+  traffic: "guides/live-traffic",
+  dashboard: "guides/live-traffic",
+  security: "guides/safety-checks",
+  logbook: "how-it-works",
+  usage: "guides/control-cost",
+  activity: "guides/control-cost",
+  workspace: "self-hosting/",
+  "api-tokens": "guides/use-in-ci",
+  tokens: "guides/use-in-ci",
+}
 
 export function docsUrl(slug: string): string {
-  return `${DOCS_BASE_URL}/${slug}`
+  return `${DOCS_BASE_URL}/${DOCS_PAGES[slug] ?? "get-started/"}`
 }
 
 export type NavGroupId = "setup" | "test" | "improve" | "trust" | "production" | "help"

@@ -283,7 +283,7 @@ export function RunStep({ projectId }: { projectId: string }) {
                   <p className="border-border flex justify-between border-t pt-1.5 text-base font-semibold">
                     {RUN_COPY.total} <Money value={estimate.data.total_cost} />
                   </p>
-                  <EstimateRange estimate={estimate.data} projectId={projectId} />
+                  <EstimateRange estimate={estimate.data} />
                 </>
               ) : null}
               {preview.data ? <FitCheck preview={preview.data} /> : null}

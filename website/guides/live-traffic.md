@@ -1,6 +1,6 @@
 # Live traffic
 
-Verano does not trace your app. It takes traces in, so you can turn real questions into test cases and watch quality on live answers. Open the **Traffic** page of a project.
+Verano does not trace your app. It takes traces in, so you can turn real questions into test cases and watch quality on live answers. Open the **Live traffic** page of a project.
 
 <Diagram name="traffic" caption="Traces in, personal data out, then test cases you approve and live scores that can alert." />
 
@@ -31,7 +31,7 @@ Instead of files, point an OpenTelemetry exporter at Verano's receiver (`POST /v
 
 ## Make test cases from traffic
 
-Filter the list (failed, low rated, slow, new topic, not used yet, or search the questions), select traces, and press **Make cases**. Pick the name of the prompt variable that should get the question, preview, and **Add as drafts**. Repeats of the same question are folded into one. Nothing is used in a test run until you approve it on the Test cases step.
+Filter the list (failed, low rated, slow, new topic, not used yet, or search the questions), select traces, and press **Make cases**. Pick the name of the prompt variable that should get the question, preview, and **Add as drafts**. Repeats of the same question are folded into one. Nothing is used in a test run until you approve it on the **Approve test cases** page.
 
 ## Live scores
 

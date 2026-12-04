@@ -123,9 +123,9 @@ export const OPT_COPY = {
   reserved: (amount: string) => `Budget held for this run: ${amount}`,
   reservedHint: "The most the run could cost. Whatever is not spent is released.",
   unknownPrice: "Unknown",
-  setPrice: "Set a price",
+  setPrice: "How prices are set",
   setPriceHint:
-    "Add a price for the model on the Connect models page. Without one, a budget cap cannot be kept.",
+    "Verano has no price for this model. Whoever runs this Verano can add one in model_overrides.yaml. Without a price, a budget cap cannot be kept.",
   fitHeading: "Does the request fit each model?",
   fits: (needed: string, window: string) => `Fits (${needed} of ${window} tokens)`,
   tooBig: (name: string, over: string) => `Too big for ${name} by ${over} tokens`,
@@ -155,12 +155,12 @@ export const OPT_COPY = {
     hints: {
       off: "Every run and every prompt is tested in full.",
       shadow: "Everything still runs. Verano notes where it could have stopped, so you can check it first.",
-      on: "Extra runs stop once results are stable. Weak candidates can be dropped if you allow it below.",
+      on: "Extra runs stop once answers are stable. Clearly weaker prompts and models can also be noted, below.",
     },
   },
   drop: {
     label: "Drop clearly weaker prompts and models",
-    hint: "After a sample of cases, only the leaders run on the rest.",
+    hint: "After a sample of cases, Verano notes which prompts and models fell clearly behind. Every case still runs.",
   },
   budgetLine: (spent: string, reserved: string | null, left: string | null) =>
     `Spent ${spent}${reserved ? `, held ${reserved}` : ""}${left ? `, ${left} left` : ""}`,

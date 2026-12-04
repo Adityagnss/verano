@@ -15,7 +15,7 @@ while writing it. If nothing wins, it says so and shows the numbers.
 
 ## Basic workflow
 
-1. Open the **Improve** step of the project, after **Results**.
+1. Open **Improve the prompt** in the project, after **Compare results**.
 2. Press **Find what's failing and suggest fixes**. Verano shows a rough cost first.
 3. Wait for the verdict. A finished session shows, for each round, the candidates, their scores and the one it kept.
 
@@ -28,8 +28,9 @@ What happens behind that button:
 5. The result is one of **Proven better**, **Not proven** or **Worse**, with the pass rates, the size of the difference and
    how many held-back cases were judged.
 
-If the verdict is **Proven better**, **Accept as new version** saves the candidate as the next version of the prompt. If
-you use labels, accepting can move a label such as `production` to it.
+If the verdict is **Proven better**, a dialog, **A better prompt is ready**, offers **Save as new version**, **Save and
+test it now** or **Reject**. The **Accept and test on all cases** button on the page saves the candidate as the next
+version and tests it on all your test cases. If you use labels, accepting can move a label such as `production` to it.
 
 ## Rounds
 
@@ -41,7 +42,7 @@ still has to pass the held-back test against the current prompt, so a long searc
 - Verano shows a rough cost before the session starts. It covers the writing, the tests and the judging.
 - **Stop** ends the session and keeps what has been done.
 - A session can carry a spending cap (`budget_cap` in the API). A test that reaches it pauses, finished answers are kept,
-  and you can raise the cap and resume it from the **Run** screen.
+  and you can resume it on the **Run the test** page: enter a **New budget cap ($)** and press **Resume**.
 - The API also takes `rounds` (1 to 6), `population` (candidates per round, 2 to 8), `quick_check` (on by default) and
   `target_effect` (the gain worth detecting, 0.1 by default). With the quick check off, every candidate gets the full test,
   which costs more.

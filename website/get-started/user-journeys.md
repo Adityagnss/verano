@@ -81,13 +81,13 @@ Go deeper: [Write a prompt from your documents](/guides/write-a-prompt-from-docu
 <Diagram name="j-model" />
 
 - Tick several models. Mix providers, or use local ones.
-- See the estimated cost. Confirm, or stop.
+- See the cost range and whether the request fits each model. Nothing is spent until you press **Start experiment**.
 - Each model answers each case more than once, so you also see how steady it is.
-- Set a budget cap. If a run reaches it, the run pauses and keeps its answers.
+- Set a budget cap. Verano holds each call's highest possible cost before sending it, so the cap holds even with many calls at once. If a run reaches it, the run pauses and keeps its answers.
 
 **What you end with:** one table with quality, pass rate, consistency, speed and cost, and every answer side by side. Export it to CSV.
 
-Go deeper: [Quickstart](/get-started/quickstart).
+Go deeper: [Quickstart](/get-started/quickstart), [Control cost before and during a run](/guides/control-cost).
 
 ## 4. I want pull requests checked
 
@@ -156,7 +156,7 @@ Go deeper: [Self-hosting](/self-hosting/).
 
 <Diagram name="j-agent" />
 
-- Make a token. Add `--read-only` to let the agent only look.
+- Make a token. Add `--read-only` (or choose **Read only** on the **API tokens** page) to let the agent only look.
 - Start `verano mcp`. It is read-only until you pass `--allow-write`.
 - `--max-cost` caps what the agent can spend.
 
@@ -170,6 +170,8 @@ Go deeper: [Use it from an AI agent](/guides/use-from-an-ai-agent).
 |---|---|
 | A key does not work | Verano checks it with a free request before saving, and says so |
 | A run reaches its budget cap | It pauses and keeps finished answers. Raise the cap and resume |
+| The request is too big for a model | **Start is blocked**, and Verano names the models that would fit |
+| A model's price is unknown and a budget cap is set | Start is blocked. Remove the cap, or have the server owner add a price |
 | The monthly spending limit is reached | The run stops, keeps its answers and says why |
 | A worker stops in the middle of a run | The run is picked up again |
 | The judge cannot score an answer | The answer is shown as unscored, left out of the scores, and never counted as a pass |

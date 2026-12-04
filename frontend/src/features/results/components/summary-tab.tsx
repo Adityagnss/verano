@@ -22,12 +22,14 @@ export function SummaryTab({
   models,
   ranked,
   scored,
+  stopping,
 }: {
   projectId: string
   experimentId: string
   models: ModelMetricsOut[]
   ranked: boolean
   scored: boolean
+  stopping?: "off" | "shadow" | "on"
 }) {
   const v = verdict(models, ranked)
   const value = bestValue(models)
@@ -98,7 +100,7 @@ export function SummaryTab({
         />
       </div>
       <SavingsLine projectId={projectId} experimentId={experimentId} />
-      <ShadowNote projectId={projectId} experimentId={experimentId} />
+      <ShadowNote projectId={projectId} experimentId={experimentId} stopping={stopping} />
       <section aria-labelledby="next-title" className="flex flex-col gap-3">
         <h2 id="next-title" className="text-base font-semibold">
           {TABS_COPY.nextTitle}

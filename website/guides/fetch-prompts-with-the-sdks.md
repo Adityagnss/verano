@@ -14,6 +14,8 @@ The libraries are in the repository (`sdk/python`, `sdk/typescript`) and are tes
 verano token create --name my-app --read-only --project "my project"
 ```
 
+Or, in the app, open **API tokens**, set **What it may do** to **Read only: look and fetch prompts**, pick the **Project**, and press **Make token**. The token is shown once, so use **Copy token**. Fetching prompts needs nothing more than read only.
+
 Set `VERANO_URL`, `VERANO_API_TOKEN` and `VERANO_PROJECT_ID` in your app's environment.
 
 ## Python

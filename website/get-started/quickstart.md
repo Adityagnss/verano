@@ -28,16 +28,16 @@ If `make up` fails with `x509: certificate signed by unknown authority`, follow 
 
 The home screen shows the next step for your project. The path is the same every time:
 
-1. **Connect a model provider.** Add a key on the Keys screen, or add the "Ollama (local)" provider to use a local model. Verano checks the key and lists the models it can use.
+1. **Connect models.** Add a key, or connect "Ollama (local)" to use a local model. Verano checks the key, lists the models with their prices, and you tick the ones to test.
 2. **Write your prompt.** Paste the instructions you want to test, or press **Write it for me** to draft one from your documents ([guide](/guides/write-a-prompt-from-documents)).
-3. **Add examples and approve test cases.** Upload a few examples. Verano drafts test cases, expected answers and checks. Generation shows its cost first, and you approve every case that counts.
-4. **Run the test.** Pick the models. Verano shows the estimated cost and asks before it starts. Each model answers each case more than once.
-5. **Read the results.** Quality, cost, speed and consistency per model, with the reasons for each score.
+3. **Add examples (optional), then approve test cases.** Upload real examples, or press **Skip: write test cases for me**. On **Approve test cases**, Verano drafts test cases, expected answers and checks. Generation shows its cost first, and you approve every case that counts.
+4. **Run the test.** Verano shows a cost preview and checks that the request fits each model. Nothing is spent until you press **Start experiment**. Each model answers each case more than once. See [Control cost before and during a run](/guides/control-cost).
+5. **Compare results.** Quality, cost, speed and consistency per model, with the reasons for each score.
 6. **Improve the prompt.** Verano writes better versions, tests them, and tells you whether the best one is proven on held-back cases, or *Not proven* ([guide](/guides/improve-a-prompt)).
 
 ## Use local models for free
 
-Install Ollama (`brew install ollama`), run `make models`, then add the "Ollama (local)" provider on the Keys screen. `make up-local` runs Ollama in a container instead.
+Install Ollama (`brew install ollama`), run `make models`, then add the "Ollama (local)" provider on the **Connect models** page. `make up-local` runs Ollama in a container instead.
 
 ## From your codebase
 

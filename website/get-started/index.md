@@ -4,7 +4,7 @@ Verano tests prompts and models on your own test cases. You give it your API key
 
 ## What makes it different
 
-- **Cost is shown first.** Every model call is shown with its cost before it starts. Generation and runs have a budget cap and a stop button, and nothing paid starts without your say-so.
+- **Cost is shown first.** Every run, generation and Improve session shows its estimated cost before it starts. A run shows a cost range and checks that the request fits each model. Generation and runs have a budget cap and a stop button, and nothing paid starts without your say-so. See [Control cost before and during a run](/guides/control-cost).
 - **Proof, or "Not proven".** A new prompt is built from one part of the data and confirmed on a held-back part. "Better" needs a clear difference on at least 15 held-back cases (a setting). Otherwise Verano says *not proven* and shows the numbers.
 - **A judge you choose, and can read.** The model that scores answers is picked on purpose, its criteria are editable, every request it received can be read, and an answer it could not score is shown as unscored, never as a pass.
 - **Consistency is a metric.** Each model runs each case several times, so you see how predictable it is, not just how good it was once.
@@ -24,6 +24,6 @@ Verano tests prompts and models on your own test cases. You give it your API key
 
 ## Where it stands
 
-The whole loop is built: keys, prompt, your data, test cases, run, results, improve. It is tested on a built-in mock provider, recorded responses and free models. **Nothing has been proven on a paid model yet.** The `verano` command-line tool and the Python and TypeScript libraries are not on PyPI or npm, so you install them from a clone of the repository. There is no hosted cloud: you run Verano yourself.
+The whole loop is built: models, prompt, your data, test cases, run, results, improve. It is tested on a built-in mock provider, recorded responses, free local models and, in small runs, real Claude models, where the recorded cost matched the provider's prices and prompt caching and answer reuse worked. **No improved prompt has been proven on a paid model yet**: those runs were too small for the held-back test. The `verano` command-line tool and the Python and TypeScript libraries are not on PyPI or npm, so you install them from a clone of the repository. There is no hosted cloud: you run Verano yourself.
 
 The [integrations page](/reference/integrations) lists what has been checked against real third-party tools and what has only been tested with stand-ins.

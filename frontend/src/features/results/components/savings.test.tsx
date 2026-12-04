@@ -58,6 +58,16 @@ describe("ShadowNote", () => {
     expect(screen.getByText(/Could have dropped Prompt C after 40 cases/)).toBeInTheDocument()
     expect(container.textContent).not.toMatch(/same verdict/i)
   })
+  it("says what did stop when early stopping was on, and that drops are only noted", () => {
+    state.shadow = [
+      { kind: "stop_runs", subject: "Alpha", would_stop_at: 2, reason: "stable" },
+      { kind: "drop_candidate", subject: "Prompt C", would_stop_at: 40, reason: "clear loser" },
+    ]
+    render(<ShadowNote projectId="p" experimentId="e" stopping="on" />)
+    expect(screen.getByText(/Stopped Alpha after 2 runs/)).toBeInTheDocument()
+    expect(screen.getByText(/Prompt C fell clearly behind after 40 cases \(noted only\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/shadow mode/)).not.toBeInTheDocument()
+  })
   it("renders nothing without decisions", () => {
     state.shadow = []
     const { container } = render(<ShadowNote projectId="p" experimentId="e" />)

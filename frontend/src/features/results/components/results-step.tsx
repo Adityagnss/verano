@@ -62,7 +62,8 @@ export function ResultsStep({ projectId, experimentId }: { projectId: string; ex
   )
   const [tab, setTab] = useState("summary")
   const [exportError, setExportError] = useState<unknown>(null)
-  const optimizing = (experiments.data ?? []).find((e) => e.id === chosen)?.origin === "optimization"
+  const chosenExperiment = (experiments.data ?? []).find((e) => e.id === chosen)
+  const optimizing = chosenExperiment?.origin === "optimization"
   const candidate = useCandidateFor(projectId, optimizing ? chosen : null)
   const saveCandidate = useSaveCandidate(projectId)
 
@@ -197,6 +198,7 @@ export function ResultsStep({ projectId, experimentId }: { projectId: string; ex
               models={metrics}
               ranked={ranked}
               scored={scored}
+              stopping={chosenExperiment?.optimization?.early_stopping}
             />
           ) : (
             <p className="text-text-muted text-sm">{RESULTS_COPY.notScored}</p>
