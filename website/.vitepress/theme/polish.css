@@ -81,8 +81,8 @@ html.v-hidden *::after {
   display: block;
   font-size: clamp(56px, 9vw, 92px);
   line-height: 1.02;
-  letter-spacing: -0.045em;
-  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-weight: 700; /* Instrument Sans goes up to 700 */
   padding-bottom: 6px;
   background: var(--v-name-bg);
   -webkit-background-clip: text;
@@ -94,7 +94,7 @@ html.v-hidden *::after {
   font-size: clamp(20px, 2.6vw, 29px);
   line-height: 1.25;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--v-ink);
   max-width: 21em;
 }
@@ -116,7 +116,12 @@ html.v-hidden *::after {
   padding: 0 22px;
   border-radius: 10px;
   font-weight: 600;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    scale var(--duration-press) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 .VPHome .VPHero .VPButton.brand {
   box-shadow: 0 6px 18px rgb(20 32 58 / 0.22);
@@ -409,7 +414,7 @@ html.v-hidden *::after {
   position: relative;
   overflow: hidden;
   box-shadow: 0 1px 2px rgb(20 32 58 / 0.04);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out);
 }
 .VPFeature::before {
   content: "";
@@ -418,7 +423,7 @@ html.v-hidden *::after {
   height: 3px;
   background: linear-gradient(90deg, var(--v-lagoon), var(--v-ok));
   opacity: 0;
-  transition: opacity 0.18s ease;
+  transition: opacity var(--duration-base) var(--ease-out);
 }
 .VPFeature:hover,
 .VPFeature:focus-within {
@@ -450,7 +455,7 @@ html.v-hidden *::after {
   margin: 0 0 10px;
   font-size: 30px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 .home-wrap h2::before {
   content: "";
@@ -469,7 +474,7 @@ html.v-hidden *::after {
   line-height: 1.65;
 }
 .loop li {
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 .loop li:hover {
   border-color: var(--v-border-strong);
@@ -648,8 +653,8 @@ html.v-hidden *::after {
 }
 .vp-doc h1 {
   font-size: 36px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 700; /* Instrument Sans goes up to 700 */
+  letter-spacing: -0.015em;
   line-height: 1.15;
 }
 .vp-doc h2 {
@@ -657,13 +662,13 @@ html.v-hidden *::after {
   padding-top: 28px;
   font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
 }
 .vp-doc h3 {
   margin-top: 32px;
   font-size: 18px;
   font-weight: 650;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.005em;
 }
 .vp-doc :not(pre, h1, h2, h3, h4, h5, h6) > code {
   border: 1px solid var(--v-border);
@@ -688,9 +693,8 @@ html.v-hidden *::after {
 }
 .vp-doc th {
   background: var(--v-bg-subtle);
-  font-size: 12.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--v-text-2);
 }
 .vp-doc th,
@@ -727,11 +731,10 @@ html.v-hidden *::after {
 .VPSidebar {
   background: var(--v-bg-subtle) !important;
 }
+/* Group titles in sentence case, like the app's sidebar ("Recent projects", "Account"). */
 .VPSidebarItem.level-0 > .item > .text {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--v-text-2);
 }
 .VPSidebarItem .link {

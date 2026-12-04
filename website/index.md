@@ -20,9 +20,9 @@ hero:
       link: https://github.com/Adityagnss/verano
 features:
   - title: Cost first
-    details: Every run, generation and judge call shows its estimated cost before it starts. Runs have a budget cap and a stop button, and nothing paid begins without your say-so.
-    link: /guides/improve-a-prompt
-    linkText: How Improve spends
+    details: Every run shows a cost range and checks that the request fits each model before anything is spent. A budget cap holds because each call's cost is held before it is sent, and there is a stop button.
+    link: /guides/control-cost
+    linkText: Control cost
   - title: Proof on held-back cases
     details: A new prompt is written from one part of your data and checked on a held-back part it has never seen. It is called better only with a clear difference on enough cases, otherwise Verano shows the numbers and says Not proven.
     link: /guides/improve-a-prompt

@@ -55,7 +55,7 @@ Models and prompts side by side. 5 checks.
 | Check | What Verano does |
 |---|---|
 | **Models side by side** | Nine providers plus local Ollama, on the same cases. |
-| **Cost and speed per model** | Cost, time and tokens for each model. |
+| **Cost and speed per model** | Cost, time and tokens for each model, and what prompt caching and reused answers saved. |
 | **Repeat runs and consistency** | 1 to 5 runs per case, with consistency and same-text stability. |
 | **Tests whether a difference is real** | A paired bootstrap with a 95% interval, so luck is not called a win. |
 | **Reproducible runs** | A seed, a fingerprint of the settings, a Re-run with same settings button, and a warning when a provider changes the model behind a name. |
@@ -76,8 +76,8 @@ No surprise bills. 4 checks.
 
 | Check | What Verano does |
 |---|---|
-| **Cost shown before running** | Every run, generation and judge call shows its estimate first. |
-| **Budget cap and stop** | A cap on each run, a Stop button, and pause and resume. |
+| **Cost shown before running** | Every run, generation and judge call shows its estimate first. A run shows a cost range (lower when caching or reused answers apply), the price list it came from, and whether the request fits each model. |
+| **Budget cap and stop** | A cap on each run, a Stop button, and pause and resume. Each call's highest possible cost is held before it is sent, so calls running at once cannot pass the cap together. |
 | **Pause at the cap and resume** | Raise the cap and carry on without repeating a call. Also after a worker stops. |
 | **A monthly limit that refuses calls** | An admin sets a workspace limit. The next call is refused before it is made, and the run says why. |
 

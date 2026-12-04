@@ -14,7 +14,6 @@ describe("EstimateRange", () => {
   it("shows a range, the price list and the held budget", () => {
     render(
       <EstimateRange
-        projectId="p"
         estimate={est({
           cost_low: "1.30",
           cost_high: "1.60",
@@ -28,13 +27,16 @@ describe("EstimateRange", () => {
     expect(screen.getByText(/Budget held for this run: \$2\.00/)).toBeInTheDocument()
   })
   it("says unknown, never $0, when the price is missing", () => {
-    const { container } = render(<EstimateRange projectId="p" estimate={est({ cost_known: false })} />)
+    const { container } = render(<EstimateRange estimate={est({ cost_known: false })} />)
     expect(screen.getByText(/Unknown/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Set a price" })).toHaveAttribute("href", "/projects/p/keys")
+    expect(screen.getByRole("link", { name: "How prices are set" })).toHaveAttribute(
+      "href",
+      "https://adityagnss.github.io/verano/guides/control-cost",
+    )
     expect(container.textContent).not.toContain("$0")
   })
   it("shows no range when low equals high", () => {
-    render(<EstimateRange projectId="p" estimate={est({ cost_low: "1", cost_high: "1" })} />)
+    render(<EstimateRange estimate={est({ cost_low: "1", cost_high: "1" })} />)
     expect(screen.queryByText(/ to \$/)).not.toBeInTheDocument()
   })
 })

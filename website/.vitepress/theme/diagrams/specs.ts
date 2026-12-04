@@ -69,7 +69,7 @@ export const specs: Record<string, DiagramSpec> = {
     ],
   },
   "j-full": {
-    alt: "The full path through the Verano app. Connect models: a key is checked with a free request, and a bad key is rejected before anything is saved. Write your prompt, optionally from documents. Add examples, optional, with a row by row report. Test cases: Verano drafts them, shows the cost first, and you approve each one. Run: you choose the models, runs per model, temperature and max tokens, see the cost and say yes. A run can pause at its budget cap, be picked up again if a worker is lost, and a check the judge cannot score is left unscored. Results: quality, pass rate, consistency, speed and cost. Improve: the improve part, about 70 percent, is used to write candidate prompts; the held-back part, about 30 percent, is never seen by the writer. The best candidate is checked on the held-back cases against your current prompt. The verdict is Proven better, Not proven, or Worse.",
+    alt: "The full path through the Verano app. Connect models: a key is checked with a free request, and a bad key is rejected before anything is saved. Write your prompt, optionally from documents. Add examples, optional, with a row by row report. Test cases: Verano drafts them, shows the cost first, and you approve each one. Run: you choose the models, runs per model, temperature and max tokens, see a cost range and whether the request fits each model, then press Start experiment. A run can pause at its budget cap, be picked up again if a worker is lost, and a check the judge cannot score is left unscored. Results: quality, pass rate, consistency, speed and cost. Improve: the improve part, about 70 percent, is used to write candidate prompts; the held-back part, about 30 percent, is never seen by the writer. The best candidate is checked on the held-back cases against your current prompt. The verdict is Proven better, Not proven, or Worse.",
     flow: "rows",
     layers: [
       [{ id: "keys", label: "Connect models", sub: "Input: a provider key, or local Ollama with no key", kind: "edge" }],
@@ -80,7 +80,7 @@ export const specs: Record<string, DiagramSpec> = {
       [{ id: "prompt", label: "Write your prompt", sub: "Input: a system and user prompt with {{ variables }}, or press Write it for me and add documents" }],
       [{ id: "ex", label: "Add examples (optional)", sub: "Input: a golden set, input files, documents. A report shows each row, by number" }],
       [{ id: "cases", label: "Test cases", sub: "Verano drafts inputs, answers and checks. The cost is shown first. You approve each case", kind: "core" }],
-      [{ id: "run", label: "Run", sub: "Input: models, runs per model (1 to 5), temperature (0 to 2), max tokens. You see the cost and say yes" }],
+      [{ id: "run", label: "Run", sub: "Input: models, runs per model (1 to 5), temperature (0 to 2), max tokens. You see a cost range and a fit check, then press Start" }],
       [
         { id: "cap", label: "Budget cap reached", sub: "The run pauses and keeps its answers. Raise the cap and resume", kind: "warn" },
         { id: "judge", label: "Scoring", sub: "Rule checks, code checks, a judge model. A check it cannot score is left unscored" },
@@ -94,7 +94,7 @@ export const specs: Record<string, DiagramSpec> = {
       [{ id: "cand", label: "Candidate prompts", sub: "Several per round, up to 3 rounds. A quick check drops weak ones" }],
       [{ id: "chk", label: "Check on held-back cases", sub: "The best candidate against your current prompt, on the same cases", kind: "core" }],
       [
-        { id: "ok", label: "Proven better", sub: "A clear gap on enough cases. Accept as a new version", kind: "ok" },
+        { id: "ok", label: "Proven better", sub: "A clear gap on enough cases. Save it as a new version", kind: "ok" },
         { id: "no", label: "Not proven", sub: "No clear gap, or fewer than 15 held-back cases", kind: "warn" },
         { id: "worse", label: "Worse", sub: "Shown with the numbers", kind: "warn" },
       ],
@@ -159,11 +159,11 @@ export const specs: Record<string, DiagramSpec> = {
     ],
   },
   "j-model": {
-    alt: "Journey: choose a model. Tick several models, see the estimated cost, run, then compare them side by side. If a run reaches its budget cap it pauses and keeps its answers, and you can raise the cap and resume.",
+    alt: "Journey: choose a model. Tick several models, see the cost range, press Start experiment, then compare them side by side. If a run reaches its budget cap it pauses and keeps its answers, and you can raise the cap and resume.",
     flow: "h",
     layers: [
       [{ id: "a", label: "Tick the models", sub: "Several providers, or local models", kind: "edge" }],
-      [{ id: "b", label: "See the cost", sub: "An estimate. You confirm before it starts" }],
+      [{ id: "b", label: "See the cost", sub: "A range. Nothing is spent until you press Start" }],
       [{ id: "c", label: "Run", sub: "Each model answers each case more than once" }],
       [
         { id: "ok", label: "Compare", sub: "Quality, pass rate, consistency, speed, cost", kind: "ok" },

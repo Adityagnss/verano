@@ -4,8 +4,8 @@ If you have documents but no prompt yet (a policy, a manual, a set of past answe
 
 ## Steps
 
-1. **Connect a model first.** The drafter needs one model to write with. Add a provider key on the Keys screen (the "Connect models" step). Without one, the button is there but cannot run.
-2. **Add your documents.** On the Add examples step, upload the files Verano should read. It extracts the text and splits it into sections.
+1. **Connect a model first.** The drafter needs one model to write with. Add a provider key on the **Connect models** page. Without one, the button is there but cannot run.
+2. **Add your documents.** On the **Add examples** page, upload the files Verano should read as **Reference documents**. It extracts the text and splits it into sections.
 3. **Open the Write your prompt page** and press **Write it for me**.
 4. **Say what the prompt should achieve (optional).** One or two sentences, up to 1,000 characters, for example: *answer customer questions about refunds using our policy.* Leave it empty to let Verano work from the documents alone.
 5. **Press "Write the prompt".** Verano shows the draft (system and user text) and a short list of the reasons behind it.

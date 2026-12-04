@@ -35,7 +35,8 @@ describe("nav", () => {
 
   it("builds hrefs and docs links", () => {
     expect(projectHref("abc", "run")).toBe("/projects/abc/run")
-    expect(docsUrl("results")).toBe("https://docs.verano.example/results")
+    expect(docsUrl("run")).toBe("https://adityagnss.github.io/verano/guides/control-cost")
+    expect(docsUrl("no-such-page")).toBe("https://adityagnss.github.io/verano/get-started/")
     expect(learnMoreForPath("/tokens")).toBe("api-tokens")
     expect(ACCOUNT_NAV.map((page) => page.href)).toEqual(["/activity", "/workspace", "/tokens"])
   })

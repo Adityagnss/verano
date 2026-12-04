@@ -58,7 +58,7 @@ Things to know as the operator:
   other tokens.
 - `VERANO_ALLOW_SIGNUP=false` does not affect the CLI: it signs in to an existing account.
 - `verano push` sends the provider keys named in a `verano.yaml` to your Verano server, exactly as
-  pasting them in the Keys step would. **Use HTTPS** on a real server so they are not sent in the
+  pasting them on the **Connect models** page would. **Use HTTPS** on a real server so they are not sent in the
   clear. The CLI never prints or saves them.
 - Sign-in attempts from the CLI are throttled like the browser's, per IP and per email.
 
@@ -77,11 +77,12 @@ only member and viewer; a workspace always keeps one owner.
   authorization code flow with PKCE and needs a verified email. Provider groups can map to a role, never above admin.
 - **Provider keys** are kept once per workspace and shared by its projects; rotating one updates every project that uses
   it.
-- **Monthly spending limit**: an admin sets one per workspace under Guardrails. A run that reaches it stops, keeps the
-  answers it has, and says why.
-- **Audit log**: key, version, label and answer-label changes, invites and role changes are recorded with who did them.
-  Keys appear only as their last four characters.
-- **Token scopes**: `verano token create --read-only` makes a token that can look and fetch prompts but change nothing.
+- **Monthly spending limit**: an admin sets one per workspace on the **Workspace** page, **Spending limit** tab. A run
+  that reaches it stops, keeps the answers it has, and says why.
+- **Audit log** (the **Activity log** tab on the Workspace page): key, version, label and answer-label changes, invites
+  and role changes are recorded with who did them. Keys appear only as their last four characters.
+- **Token scopes**: `verano token create --read-only`, or **Read only** on the **API tokens** page, makes a token that
+  can look and fetch prompts but change nothing.
 
 ## Real traffic
 
@@ -118,6 +119,11 @@ such as Docker Hub with its own. Your computer trusts that certificate; Docker's
 A running instance calls only the providers whose keys you add. LiteLLM's price-list
 download and `.env` loading are disabled, DeepEval telemetry is opted out, and Next.js
 telemetry is disabled.
+
+Prices come from the list bundled with LiteLLM (`VERANO_LITELLM_USE_BUILTIN_PRICES=true`), so a cost estimate
+never depends on the network. When the API starts, model profiles priced by an older Verano are re-priced from
+that list, with no provider call. See [Control cost before and during a run](/guides/control-cost) for the
+other cost settings.
 
 ## Storage and cleanup
 

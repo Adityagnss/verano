@@ -23,7 +23,7 @@ npm run preview   # serve the built site
 | Integrations | `integrations/registry.yaml` |
 | API reference | `frontend/src/lib/api/openapi.json` (`scripts/gen-api.mjs`) |
 
-Relative links in the sources are rewritten to site routes, or to GitHub for files that are not pages. Internal documents (decision records, plans, checkpoints and the like) are never published; links to them are reduced to plain text (see `PRIVATE` in `scripts/lib.mjs`). Hand-written pages: `index.md`, `get-started/`, `how-it-works.md` and the five new guides in `guides/`.
+Relative links in the sources are rewritten to site routes, or to GitHub for files that are not pages. Internal documents (decision records, plans, checkpoints and the like) are never published; links to them are reduced to plain text (see `PRIVATE` in `scripts/lib.mjs`). Hand-written pages: `index.md`, `get-started/`, `how-it-works.md`, `reference/checks.md` and the nine guides in `guides/`.
 
 ## Base path and custom domain
 
@@ -42,4 +42,10 @@ For a custom domain set `BASE` to `"/"` and `SITE_URL` to the domain (and add a 
 
 ## Theme
 
-`.vitepress/theme/custom.css` uses the colours of the app (`frontend/src/styles/tokens.css`, copied, not imported), light and dark, with system fonts and no remote assets.
+The site looks like the app, and is kept that way by hand:
+
+- Colours: `.vitepress/theme/custom.css` copies `frontend/src/styles/tokens.css` (light and dark), not imported.
+- Fonts: Instrument Sans and JetBrains Mono, the same npm packages as the app, imported in `.vitepress/theme/index.ts`. They are bundled into the build, so the site loads nothing from a font service.
+- Motion: the app's easing and duration tokens (`frontend/src/app/globals.css`) are copied into `custom.css`; `polish.css` uses them, and every animation stops for reduced motion or a hidden tab.
+
+When one of these changes in the app, change it here in the same pull request.

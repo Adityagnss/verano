@@ -15,7 +15,9 @@ The action is in the repository and is not published to a marketplace. Use it by
    verano token create --name ci --project <project>
    ```
 
-   Use a full token limited to one project. A read-only token cannot start a run.
+   Or, in the app, open **API tokens**, set **What it may do** to **Read and write: everything I can do, like running tests**, pick one **Project**, press **Make token**, then **Copy token**. It is shown once.
+
+   The gate starts runs, so it needs a **Read and write** token. A **Read only** token cannot start a run. Limit the token to one project.
 3. Add a gate to each prompt in `verano.yaml`, for example `gate: {min_quality: 0.8, max_drop: 0.03}`.
 4. Add the workflow:
 
@@ -64,4 +66,4 @@ The gate options and exit codes are in the [GitHub Action reference](/reference/
 
 ## A working demo
 
-The repository proves the gate in a real job. [`gate-demo.yml`](https://github.com/Adityagnss/verano/blob/main/.github/workflows/gate-demo.yml) starts Verano from the checkout with the built-in test provider (no model key and no cost), signs up a throwaway account, and runs the action twice on [a tiny task](https://github.com/Adityagnss/verano/tree/main/examples/gate-demo): a prompt that meets the quality gate, where the job must pass, and a regressed prompt, where the job must fail with exit code 2. It uses `cli-source: ./cli`. This shows the gate works end to end on the test provider. It does not show results on a paid model, which have not been run.
+The repository proves the gate in a real job. [`gate-demo.yml`](https://github.com/Adityagnss/verano/blob/main/.github/workflows/gate-demo.yml) starts Verano from the checkout with the built-in test provider (no model key and no cost), signs up a throwaway account, and runs the action twice on [a tiny task](https://github.com/Adityagnss/verano/tree/main/examples/gate-demo): a prompt that meets the quality gate, where the job must pass, and a regressed prompt, where the job must fail with exit code 2. It uses `cli-source: ./cli`. This shows the gate works end to end on the test provider. It does not show the gate on a paid model.

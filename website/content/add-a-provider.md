@@ -29,7 +29,11 @@ If the provider lists models at `GET {base_url}/models` with a Bearer key, add a
 
 Prices can come from the listing too (`input_price` / `output_price` fields plus
 `price_unit: per_token | per_million_tokens`); otherwise LiteLLM's bundled metadata or
-`model_overrides.yaml` supply them, and an unknown price is shown as unknown.
+`model_overrides.yaml` supply them, and an unknown price is shown as unknown. An entry in
+`model_overrides.yaml` wins over both. Besides `input_price_per_mtok` and `output_price_per_mtok` it takes
+`caching_style` (`none`, `automatic` or `marked`), `cache_read_price_per_mtok`, `cache_write_price_per_mtok`,
+`batch_input_price_per_mtok` and `batch_output_price_per_mtok`. To use your own file, set
+`VERANO_MODEL_OVERRIDES_PATH`.
 
 ## B. A provider with its own listing API
 

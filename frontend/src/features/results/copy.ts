@@ -240,10 +240,16 @@ export const SAVINGS_COPY = {
   cost: (estimated: string, actual: string) => `Estimated ${estimated}, actual ${actual}.`,
   costUnknown: "Cost: unknown.",
   saved: (usd: string) => `About ${usd} saved.`,
-  shadowHeading: "Early stopping (shadow mode)",
-  shadowHint: "Everything ran in full. These are the places Verano could have stopped.",
-  shadowDecision: (kind: string, subject: string, at: number) =>
-    kind === "drop_candidate"
-      ? `Could have dropped ${subject} after ${at} cases.`
-      : `Could have stopped ${subject} after ${at} runs.`,
+  shadowHeading: (on: boolean) => (on ? "Early stopping" : "Early stopping (shadow mode)"),
+  shadowHint: (on: boolean) =>
+    on
+      ? "Extra runs stopped where it says so below. A prompt or model that fell behind is only noted: its cases still ran."
+      : "Everything ran in full. These are the places Verano could have stopped.",
+  shadowDecision: (kind: string, subject: string, at: number, on: boolean) => {
+    if (kind === "drop_candidate")
+      return on
+        ? `${subject} fell clearly behind after ${at} cases (noted only).`
+        : `Could have dropped ${subject} after ${at} cases.`
+    return on ? `Stopped ${subject} after ${at} runs.` : `Could have stopped ${subject} after ${at} runs.`
+  },
 }

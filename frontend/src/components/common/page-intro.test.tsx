@@ -20,7 +20,7 @@ describe("PageIntro", () => {
     expect(screen.getByText("a run has finished")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /learn more/i })).toHaveAttribute(
       "href",
-      "https://docs.verano.example/results",
+      "https://adityagnss.github.io/verano/how-it-works",
     )
     expect(screen.getByRole("button", { name: "Run the test" })).toBeInTheDocument()
   })

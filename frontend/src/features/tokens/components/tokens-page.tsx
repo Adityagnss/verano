@@ -89,7 +89,7 @@ export function TokensPage() {
               value={scope}
               onChange={(e) => setScope(e.target.value as "write" | "read")}
             >
-              <option value="read">Read only: look and fetch prompts (for CI)</option>
+              <option value="read">Read only: look and fetch prompts</option>
               <option value="write">Read and write: everything I can do, like running tests</option>
             </select>
           </label>

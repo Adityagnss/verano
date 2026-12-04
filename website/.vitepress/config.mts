@@ -21,6 +21,7 @@ const sidebar = [
     text: "Guides",
     items: [
       { text: "Improve a prompt", link: "/guides/improve-a-prompt" },
+      { text: "Control cost before and during a run", link: "/guides/control-cost" },
       { text: "Write a prompt from your documents", link: "/guides/write-a-prompt-from-documents" },
       { text: "Test your own app", link: "/guides/test-your-own-app" },
       { text: "Live traffic", link: "/guides/live-traffic" },
