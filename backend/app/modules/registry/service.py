@@ -380,20 +380,30 @@ class RegistryService:
         }
 
     async def reprice_stale_profiles(self) -> int:
-        """Re-price the profiles older code priced from LiteLLM, from today's price list and overrides, without
-        calling any provider. Only price and caching columns change; the model's name, limits and parameters stay.
-        Without this an install keeps a 0/0 placeholder price until someone refreshes the models, so estimates say
-        $0 and a spend cap never holds."""
-        rows = await self._repo.stale_litellm_profiles()
-        for row in rows:
+        """Re-price the profiles older code priced, from today's price list and overrides, without calling any
+        provider. Only price and caching columns change; the model's name, limits and parameters stay. A price the
+        provider itself reported is kept, since only a refresh can ask again. Without this an install keeps a 0/0
+        placeholder price and no cache prices until someone refreshes the models, so estimates say $0 and a spend cap
+        never holds. Returns how many profiles changed."""
+        changed = 0
+        for row in await self._repo.stale_profiles():
             spec = self.catalog.providers.get(row.provider)
             if spec is None:
                 continue
-            raw = RawModel(id=row.model_name, display_name=row.display_name)
+            reported = row.price_source is PriceSource.PROVIDER
+            raw = RawModel(
+                id=row.model_name,
+                display_name=row.display_name,
+                input_price_per_mtok=row.input_price_per_mtok if reported else None,
+                output_price_per_mtok=row.output_price_per_mtok if reported else None,
+            )
             model = row.litellm_model
             draft = build_profile(self.catalog, spec, raw, self._metadata(model), self._overrides.models.get(model))
-            await self._repo.update_profile(row.id, draft.model_dump(mode="python", include=set(REPRICED_COLUMNS)))
-        return len(rows)
+            values = draft.model_dump(mode="python", include=set(REPRICED_COLUMNS))
+            if any(getattr(row, column) != value for column, value in values.items()):
+                await self._repo.update_profile(row.id, values)
+                changed += 1
+        return changed
 
     async def _credential(self, project_id: uuid.UUID, credential_id: uuid.UUID) -> ProviderCredential:
         credential = await self._repo.credential(project_id, credential_id)

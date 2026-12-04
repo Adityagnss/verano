@@ -19,6 +19,8 @@ from sqlalchemy import text, update
 from app.core.container import Container
 from app.main import reprice_stale_profiles
 from app.modules.registry.models import ModelProfile
+from app.modules.registry.schemas import PriceSource
+from app.modules.registry.service import RegistryService
 from tests.helpers import Session, add_credential, provider_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.registry]
@@ -293,3 +295,35 @@ async def test_profiles_priced_by_older_code_get_todays_prices_at_start_without_
     for key in ("input_price_per_mtok", "output_price_per_mtok", "price_version", "price_source"):
         assert after[key] == priced[key]
     assert after["display_name"] == priced["display_name"]
+
+
+async def test_older_provider_priced_profiles_keep_their_price_gain_cache_prices_and_change_only_once(
+    client: httpx.AsyncClient, session: Session, providers: respx.MockRouter, container: Container
+) -> None:
+    ROUTES["anthropic"](providers)
+    await add_credential(client, session, "anthropic", api_key=KEY)
+    models = await list_models(client, session)
+    name, priced = next((n, m) for n, m in models.items() if m["cache_read_price_per_mtok"])
+    stale = {
+        "price_source": PriceSource.PROVIDER,
+        "input_price_per_mtok": Decimal(7),
+        "output_price_per_mtok": Decimal(9),
+        "cache_read_price_per_mtok": None,
+        "price_version": None,
+    }
+    async with container.database.sessions() as db:
+        await db.execute(update(ModelProfile).where(ModelProfile.id == uuid.UUID(priced["id"])).values(**stale))
+        await db.commit()
+    providers.reset()
+
+    async with container.database.sessions() as db:
+        assert await RegistryService(db, container).reprice_stale_profiles() >= 1
+        await db.commit()
+    async with container.database.sessions() as db:
+        assert await RegistryService(db, container).reprice_stale_profiles() == 0  # nothing left to change
+
+    after = (await list_models(client, session))[name]
+    assert providers.calls.call_count == 0
+    assert after["price_source"] == "provider"
+    assert Decimal(after["input_price_per_mtok"]) == 7 and Decimal(after["output_price_per_mtok"]) == 9
+    assert after["cache_read_price_per_mtok"] == priced["cache_read_price_per_mtok"]
