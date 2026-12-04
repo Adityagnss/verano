@@ -56,6 +56,19 @@ CREDENTIAL_NOT_FOUND = "This key doesn't exist in this project."
 MODEL_NOT_FOUND = "The model '{model}' isn't available for this key. Refresh the model list and try again."
 KEY_REQUIRED = "{provider} needs an API key."
 ALL_MODELS = 5000
+REPRICED_COLUMNS = (
+    "input_price_per_mtok",
+    "output_price_per_mtok",
+    "price_source",
+    "caching_style",
+    "min_cache_prefix_tokens",
+    "cache_ttl_seconds",
+    "cache_read_price_per_mtok",
+    "cache_write_price_per_mtok",
+    "batch_input_price_per_mtok",
+    "batch_output_price_per_mtok",
+    "price_version",
+)
 UNKNOWN_PROVIDER = "Unknown provider '{provider}'."
 
 MetadataLookup = Callable[[str], ModelMetadata | None]
@@ -365,6 +378,22 @@ class RegistryService:
             "credential_id": credential.id,
             "provider": credential.provider,
         }
+
+    async def reprice_stale_profiles(self) -> int:
+        """Re-price the profiles older code priced from LiteLLM, from today's price list and overrides, without
+        calling any provider. Only price and caching columns change; the model's name, limits and parameters stay.
+        Without this an install keeps a 0/0 placeholder price until someone refreshes the models, so estimates say
+        $0 and a spend cap never holds."""
+        rows = await self._repo.stale_litellm_profiles()
+        for row in rows:
+            spec = self.catalog.providers.get(row.provider)
+            if spec is None:
+                continue
+            raw = RawModel(id=row.model_name, display_name=row.display_name)
+            model = row.litellm_model
+            draft = build_profile(self.catalog, spec, raw, self._metadata(model), self._overrides.models.get(model))
+            await self._repo.update_profile(row.id, draft.model_dump(mode="python", include=set(REPRICED_COLUMNS)))
+        return len(rows)
 
     async def _credential(self, project_id: uuid.UUID, credential_id: uuid.UUID) -> ProviderCredential:
         credential = await self._repo.credential(project_id, credential_id)

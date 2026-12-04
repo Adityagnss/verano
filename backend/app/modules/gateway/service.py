@@ -182,12 +182,16 @@ class GatewayService:
     async def is_warm(self, prefix_key: str) -> bool:
         return bool(prefix_key) and await self._warmth.is_warm(prefix_key)
 
-    def _injection_points(self, target: CallTarget, messages: list[Message]) -> list[dict[str, Any]] | None:
+    def _injection_points(
+        self, target: CallTarget, messages: list[Message], shared: bool = True
+    ) -> list[dict[str, Any]] | None:
         """The Anthropic cache marker on the leading system message, only for `marked` models and only when that
-        message reaches the provider's minimum. Never for automatic or non-caching models."""
+        message reaches the provider's minimum, and only when the job's calls share it (`shared`; a system message with
+        a case variable would pay the write price on every call and never be read). Never for automatic or
+        non-caching models."""
         profile = target.profile
         prefix = _shared_prefix(messages)
-        if profile.caching_style is not CachingStyle.MARKED or prefix is None:
+        if not shared or profile.caching_style is not CachingStyle.MARKED or prefix is None:
             return None
         minimum = profile.min_cache_prefix_tokens or DEFAULT_MIN_CACHE_PREFIX_TOKENS
         if count_tokens(profile.litellm_model, [prefix], self._settings.token_estimate_chars_per_token) < minimum:
@@ -364,7 +368,7 @@ class GatewayService:
             self._settings.assistant_timeout_s
             if call.purpose is CallPurpose.ASSISTANT
             else self._settings.llm_timeout_s,
-            self._injection_points(call.target, call.messages),
+            self._injection_points(call.target, call.messages, call.context.shared_prefix),
         )
         return response, int((time.perf_counter() - began) * 1000)
 

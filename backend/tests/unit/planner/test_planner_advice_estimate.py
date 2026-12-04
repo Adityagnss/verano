@@ -50,6 +50,18 @@ def test_no_advice_when_the_model_does_not_cache() -> None:
     assert result.advice is None
 
 
+def test_a_marked_cache_counts_the_whole_fixed_system_prompt_but_not_the_user_prompt() -> None:
+    result, cached = share(STATIC, "Ticket: {{ ticket }}", CachingStyle.MARKED)
+    assert cached > 1000
+    assert result.advice is None
+
+
+def test_a_marked_cache_counts_nothing_when_a_variable_is_in_the_system_prompt() -> None:
+    result, cached = share(STATIC + "\nTicket: {{ ticket }}", None, CachingStyle.MARKED)
+    assert cached == 0 and result.cacheable_fraction == 0
+    assert result.advice is not None and "into the user prompt" in result.advice and "{{ticket}}" in result.advice
+
+
 def test_a_prompt_without_variables_is_fully_cacheable_and_never_rewritten() -> None:
     system = "Fixed text only. " + STATIC
     before = system

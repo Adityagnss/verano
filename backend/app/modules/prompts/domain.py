@@ -57,6 +57,11 @@ def _variables(label: str, template: str | None) -> set[str]:
         raise ValidationFailed(message, {"template": label, "line": exc.lineno}) from exc
 
 
+def system_is_fixed(system_template: str | None) -> bool:
+    """True when the system prompt has no case variables, so every case sends the same system message."""
+    return bool(system_template) and not _variables("system", system_template)
+
+
 def analyze(system_template: str | None, user_template: str | None) -> TemplateInfo:
     shape = shape_of(system_template, user_template)
     variables = sorted(_variables("system", system_template) | _variables("user", user_template))

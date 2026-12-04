@@ -28,6 +28,7 @@ from app.core.security import Principal, utcnow
 from app.modules.datasets.models import DatasetVersion
 from app.modules.datasets.schemas import ItemFilter, Split
 from app.modules.datasets.service import DatasetService
+from app.modules.engine.answer_cache import answer_key, sent_params
 from app.modules.engine.columns import FORMAT_PARAM, Column, column_name, expand_columns, request_fields, with_format
 from app.modules.engine.domain import chunks, ensure_transition, eta_seconds, plan_matrix, sample_ids
 from app.modules.engine.estimate import estimate_experiment
@@ -37,6 +38,7 @@ from app.modules.engine.options import RunOptionsOut, model_options
 from app.modules.engine.provenance import changed_within, summarize
 from app.modules.engine.repository import EngineRepository
 from app.modules.engine.response_format import resolve_format
+from app.modules.engine.sampling import run_params
 from app.modules.engine.schemas import (
     ExperimentCreate,
     ExperimentEstimate,
@@ -60,6 +62,7 @@ from app.modules.generator.repository import TaskSpecRepository
 from app.modules.planner.schemas import PlannerPreview
 from app.modules.planner.service import PlannerService
 from app.modules.projects.schemas import ProjectOut
+from app.modules.prompts.domain import render
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
 from app.modules.registry.plugins.run_parameters import check_run_parameters
@@ -147,7 +150,7 @@ class ExperimentService:
 
     async def estimate(self, project: ProjectOut, body: ExperimentCreate) -> ExperimentEstimate:
         plan = await self._plan_inputs(project.id, body)
-        return self._estimate(plan, body)
+        return await self._estimate(project.id, plan, body)
 
     def _planner(self) -> "PlannerService":
         return PlannerService(self._session, self._settings, self._registry)
@@ -163,7 +166,7 @@ class ExperimentService:
             plan.columns,
             plan.response_format,
             body.budget_cap,
-            self._estimate(plan, body),
+            await self._estimate(project.id, plan, body),
         )
 
     async def start(
@@ -179,7 +182,7 @@ class ExperimentService:
         await self._planner().enforce(
             project_id, plan.prompt, plan.items, plan.profiles, plan.columns, plan.response_format, body.budget_cap
         )
-        estimate = self._estimate(plan, body)
+        estimate = await self._estimate(project_id, plan, body)
         evaluator_set_version_id = plan.evaluator_set_version_id
         if body.judge is not None and body.judge != plan.stored_judge:
             judged = await self._evaluators.with_judge(project_id, evaluator_set_version_id, body.judge, principal)
@@ -436,7 +439,7 @@ class ExperimentService:
         if problems:
             raise ValidationFailed(CANNOT_RUN_WITH.format(problems=" ".join(problems)), {"problems": problems})
 
-    def _estimate(self, plan: "_PlanInputs", body: ExperimentCreate) -> ExperimentEstimate:
+    async def _estimate(self, project_id: uuid.UUID, plan: "_PlanInputs", body: ExperimentCreate) -> ExperimentEstimate:
         estimate = estimate_experiment(
             self._settings,
             plan.prompt,
@@ -446,6 +449,7 @@ class ExperimentService:
             plan.judge_profile,
             plan.judge_metrics,
             plan.judge_checks,
+            await self._reusable(project_id, plan, body),
         )
         judge = plan.judge if plan.judge_metrics else None
         return estimate.model_copy(
@@ -454,6 +458,39 @@ class ExperimentService:
                 "judge_source": judge["source"] if judge else None,
             }
         )
+
+    async def _reusable(
+        self, project_id: uuid.UUID, plan: "_PlanInputs", body: ExperimentCreate
+    ) -> dict[uuid.UUID, int]:
+        """Per column, how many planned calls already have a stored answer, keyed exactly as the engine keys them
+        (answer reuse on only). Those make no model call."""
+        if not (self._settings.answer_cache_enabled and body.optimization.reuse_answers):
+            return {}
+        profiles = {profile.id: profile for profile in plan.profiles}
+        rendered = {
+            item_id: render(plan.prompt.system_template, plan.prompt.user_template, inputs)
+            for item_id, inputs in plan.items
+        }
+        json_mode = self._registry.catalog.json_mode_parameter
+        keys: dict[uuid.UUID, list[str]] = {}
+        for column in plan.columns:
+            profile = profiles[column.profile_id]
+            target = await self._registry.call_target(project_id, profile.credential_id, profile.model_name)
+            keys[column.column_id] = [
+                answer_key(
+                    project_id,
+                    target,
+                    sent_params(target, run_params(column.params, run), json_mode),
+                    rendered[item_id],
+                    item_id,
+                    inputs,
+                    run,
+                )
+                for item_id, inputs in plan.items
+                for run in range(1, column.runs + 1)
+            ]
+        stored = await self._repo.stored_answer_keys(project_id, [key for group in keys.values() for key in group])
+        return {column_id: sum(key in stored for key in group) for column_id, group in keys.items()}
 
     async def _latest_prompt(self, project_id: uuid.UUID, prompt_id: uuid.UUID | None = None) -> uuid.UUID:
         latest = await self._prompts.latest_version_id(project_id, prompt_id)

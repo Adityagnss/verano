@@ -19,13 +19,18 @@ from app.modules.gateway.schemas import Message
 from app.modules.planner.counting import count_text_tokens
 from app.modules.planner.fit import reserved_output
 from app.modules.planner.schemas import CacheShare
-from app.modules.prompts.domain import analyze, render
+from app.modules.prompts.domain import analyze, render, system_is_fixed
 from app.modules.registry.schemas import CachingStyle, ModelProfileOut
 
 MARKER = "␟{name}␟"
 CACHE_SHARE_MOVE = (
     "{variable} is on line {line} of the {where} prompt, so only about {share}% of it is the same for every case. "
     "Move it to the end to cache about {more}% more. This changes the prompt, so it is your call."
+)
+CACHE_SHARE_MOVE_OUT = (
+    "{variable} is in the system prompt, so {models} cannot cache it: they cache the system prompt only when it is "
+    "the same for every case. Move {variable} into the user prompt to cache about {more}% more. This changes the "
+    "prompt, so it is your call."
 )
 REPEAT_WARNING = (
     "{models} runs at temperature 0 with {runs} runs, so runs 2 to {runs} will probably repeat run 1. "
@@ -71,6 +76,16 @@ def cache_share(
     sample = _join(render(system_template, user_template, sample_inputs))
     prefix, variable, where, line, empty = cache_prefix(system_template, user_template)
     model = profiles[0].litellm_model if profiles else None
+    marked = [p for p in profiles if p.caching_style is CachingStyle.MARKED]
+    if profiles and len(marked) == len(profiles):
+        # Marked caches (Anthropic) get one marker, at the end of the system message: they cache the whole system
+        # prompt when it is the same for every case, and nothing when a case variable is in it.
+        fixed = system_is_fixed(system_template)
+        prefix = (system_template or "") if fixed else ""
+        if not fixed and system_template:
+            # What could be cached once the case variables leave the system prompt: the system prompt without them.
+            blanks = dict.fromkeys(analyze(system_template, "-").required_inputs, "")
+            empty = render(system_template, "-", blanks)[0].content
     total = max(count_text_tokens(model, [sample], chars_per_token), 1)
     cached = min(count_text_tokens(model, [prefix], chars_per_token), total)
     share = cached / total
@@ -78,7 +93,10 @@ def cache_share(
     if variable is not None and share < threshold and any(p.caching_style is not CachingStyle.NONE for p in profiles):
         possible = min(count_text_tokens(model, [empty], chars_per_token), total) / total
         more = round((possible - share) * 100)
-        if more > 0:
+        if more > 0 and marked and where == "system":
+            names = ", ".join(sorted({p.display_name for p in marked}))
+            advice = CACHE_SHARE_MOVE_OUT.format(variable="{{" + variable + "}}", models=names, more=more)
+        elif more > 0:
             advice = CACHE_SHARE_MOVE.format(
                 variable="{{" + variable + "}}", line=line, where=where, share=round(share * 100), more=more
             )

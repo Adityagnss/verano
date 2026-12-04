@@ -5,6 +5,7 @@ responses with respx: discovery parsing, chat filtering, profiles, bad keys, key
 
 import json
 import logging
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -13,9 +14,11 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from sqlalchemy import text
+from sqlalchemy import text, update
 
 from app.core.container import Container
+from app.main import reprice_stale_profiles
+from app.modules.registry.models import ModelProfile
 from tests.helpers import Session, add_credential, provider_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.registry]
@@ -268,3 +271,25 @@ async def test_a_key_added_in_another_project_can_be_used_here_without_typing_it
     assert copied.json()["model_count"] > 0  # checked and its models listed, like a key typed in
     assert KEY not in copied.text
     assert (await client.get(f"{second}/credentials/in-other-projects", headers=session.headers)).json() == []
+
+
+async def test_profiles_priced_by_older_code_get_todays_prices_at_start_without_a_provider_call(
+    client: httpx.AsyncClient, session: Session, providers: respx.MockRouter, container: Container
+) -> None:
+    ROUTES["anthropic"](providers)
+    await add_credential(client, session, "anthropic", api_key=KEY)
+    before = await list_models(client, session)
+    name, priced = next((n, m) for n, m in before.items() if m["price_source"] == "litellm")
+    stale = {"input_price_per_mtok": 0, "output_price_per_mtok": 0, "price_version": None}
+    async with container.database.sessions() as db:
+        await db.execute(update(ModelProfile).where(ModelProfile.id == uuid.UUID(priced["id"])).values(**stale))
+        await db.commit()
+    providers.reset()
+
+    await reprice_stale_profiles(container)
+
+    after = (await list_models(client, session))[name]
+    assert providers.calls.call_count == 0
+    for key in ("input_price_per_mtok", "output_price_per_mtok", "price_version", "price_source"):
+        assert after[key] == priced[key]
+    assert after["display_name"] == priced["display_name"]

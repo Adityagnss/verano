@@ -42,6 +42,9 @@ class CallContext(BaseModel):
     trace_id: str | None = None
     parent_span_id: str | None = None
     labels: dict[str, str] = {}
+    # False when the leading system message differs between the calls of one job (it holds a case variable): a cache
+    # marker would then pay the write price on every call and never be read back.
+    shared_prefix: bool = True
 
 
 class LLMResult(BaseModel):

@@ -230,5 +230,14 @@ class EngineRepository:
             select(AnswerCache).where(AnswerCache.key == key, AnswerCache.project_id == project_id)
         )
 
+    async def stored_answer_keys(self, project_id: uuid.UUID, keys: Sequence[str]) -> set[str]:
+        """Which of these request keys already have a stored answer."""
+        if not keys:
+            return set()
+        rows = await self._session.scalars(
+            select(AnswerCache.key).where(AnswerCache.project_id == project_id, AnswerCache.key.in_(list(keys)))
+        )
+        return set(rows.all())
+
     async def store_answer(self, values: dict[str, Any]) -> None:
         await self._session.execute(insert(AnswerCache).values(**values).on_conflict_do_nothing())

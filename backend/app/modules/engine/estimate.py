@@ -40,9 +40,12 @@ def estimate_experiment(
     judge: ModelProfileOut | None,
     judge_metrics: int,
     judge_checks: int | None = None,
+    reused: dict[uuid.UUID, int] | None = None,
 ) -> ExperimentEstimate:
     """`judge_metrics` is judge calls per answer; `judge_checks` the judged checks per answer (they differ when fast
-    scoring shares one call between checks: fewer calls, the same instructions to read)."""
+    scoring shares one call between checks: fewer calls, the same instructions to read). `reused` is, per column,
+    how many of its calls already have a stored answer (answer reuse on): those make no model call and cost
+    nothing. Their judging is still counted, so the estimate never comes in under a run whose criteria changed."""
     units = judge_metrics if judge_checks is None else judge_checks
     chars = settings.token_estimate_chars_per_token
     rendered = [
@@ -55,15 +58,17 @@ def estimate_experiment(
             share_for[profile.id] = cache_share(
                 prompt.system_template, prompt.user_template, items[0][1], [profile], 1.0, chars
             )[1]
-    models, judge_in, judge_out, calls_total = [], 0, 0, 0
+    models, judge_in, judge_out, calls_total, judged = [], 0, 0, 0, 0
     lows: list[Decimal | None] = []
     reserved: list[Decimal | None] = []
     for model in columns:
         profile = by_id[model.profile_id]
         prompt_tokens = sum(count_text_tokens(profile.litellm_model, texts, chars) for texts in rendered)
         reply = int(model.params.get("max_tokens") or TYPICAL_REPLY_TOKENS)
-        calls = len(items) * model.runs
-        input_tokens, output_tokens = prompt_tokens * model.runs, reply * calls
+        planned = len(items) * model.runs
+        calls = max(planned - (reused or {}).get(model.column_id, 0), 0)
+        input_tokens = prompt_tokens * model.runs * calls // planned if planned else 0
+        output_tokens = reply * calls
         cost = compute_cost(input_tokens, output_tokens, profile.input_price_per_mtok, profile.output_price_per_mtok)
         low = _cached_cost(profile, cost, calls, share_for.get(profile.id, 0), input_tokens)
         lows.append(low)
@@ -83,8 +88,10 @@ def estimate_experiment(
             )
         )
         calls_total += calls
-        judge_in += (input_tokens + output_tokens) * judge_metrics + JUDGE_OVERHEAD_TOKENS * calls * units
-        judge_out += JUDGE_REPLY_TOKENS * calls * judge_metrics
+        answers_in = prompt_tokens * model.runs + reply * planned
+        judge_in += answers_in * judge_metrics + JUDGE_OVERHEAD_TOKENS * planned * units
+        judge_out += JUDGE_REPLY_TOKENS * planned * judge_metrics
+        judged += planned
     generation = _sum([m.cost for m in models])
     judge_cost: Decimal | None = Decimal(0)
     if judge_metrics:
@@ -102,7 +109,7 @@ def estimate_experiment(
         input_tokens=sum(m.input_tokens for m in models),
         output_tokens=sum(m.output_tokens for m in models),
         generation_cost=generation,
-        judge_calls=calls_total * judge_metrics,
+        judge_calls=judged * judge_metrics,
         judge_cost=judge_cost,
         total_cost=total,
         price_known=total is not None,

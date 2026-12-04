@@ -14,10 +14,12 @@ import uuid
 from typing import Any
 
 from app.core.config import Settings
+from app.core.errors import AppError
 from app.modules.engine.models import Experiment
 from app.modules.engine.schemas import OptimizationOptions
+from app.modules.gateway.domain import PASSTHROUGH_PARAMETERS, allowed_parameters, filter_params
 from app.modules.gateway.schemas import Message
-from app.modules.registry.schemas import CallTarget
+from app.modules.registry.schemas import CallTarget, ParameterRange
 
 
 def reuse_enabled(experiment: Experiment, settings: Settings) -> bool:
@@ -25,6 +27,17 @@ def reuse_enabled(experiment: Experiment, settings: Settings) -> bool:
     if not settings.answer_cache_enabled:
         return False
     return OptimizationOptions.model_validate(experiment.optimization or {}).reuse_answers
+
+
+def sent_params(target: CallTarget, params: dict[str, Any], json_mode_parameter: str) -> dict[str, Any]:
+    """The parameters the gateway will send (after its filter); the stored ones when the filter refuses them, so the
+    gateway reports that refusal itself. The engine and the estimate both key answers on this."""
+    allowed = allowed_parameters(target.profile, json_mode_parameter)
+    allowed.update({name: ParameterRange() for name in params if name in PASSTHROUGH_PARAMETERS})
+    try:
+        return dict(filter_params(params, allowed).sent)
+    except AppError:
+        return dict(params)
 
 
 def answer_key(

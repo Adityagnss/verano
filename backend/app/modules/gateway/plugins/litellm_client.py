@@ -67,6 +67,15 @@ def map_exception(exc: BaseException, provider: str) -> ProviderError:
     return provider_error(error_cls, provider, detail, parse_retry_after(headers.get("retry-after")), headers)
 
 
+def _maps_reasoning_effort(model: str) -> bool:
+    """LiteLLM translates `reasoning_effort` itself for these models (Anthropic gets `output_config.effort`). Forcing
+    it through `allowed_openai_params` there would also send the raw field, which Anthropic rejects with a 400."""
+    try:
+        return "reasoning_effort" in (litellm.get_supported_openai_params(model=model) or [])
+    except Exception:
+        return False
+
+
 class LiteLLMClient:
     async def acompletion(
         self,
@@ -86,7 +95,7 @@ class LiteLLMClient:
         if injection_points:
             # LiteLLM-only parameter: LiteLLM adds the Anthropic cache marker itself; message order is unchanged.
             kwargs["cache_control_injection_points"] = injection_points
-        if "reasoning_effort" in params:
+        if "reasoning_effort" in params and not _maps_reasoning_effort(target.profile.litellm_model):
             kwargs["allowed_openai_params"] = ["reasoning_effort"]
         if target.api_key is not None:
             kwargs["api_key"] = target.api_key.get_secret_value()

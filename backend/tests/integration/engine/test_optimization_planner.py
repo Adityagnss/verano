@@ -307,6 +307,34 @@ async def test_savings_count_reused_answers_and_stay_unknown_when_a_cost_is_unkn
     assert abs(Decimal(saved["saved_usd"]) - spent) < Decimal("1e-12")
     assert Decimal(saved["actual_cost"]) == spent
 
+    # the estimate already knows: every answer of an identical run is stored, so it plans no model call
+    estimate = (
+        await client.post(
+            url(session, "/estimate"), json={"models": [first], "optimization": reuse}, headers=session.headers
+        )
+    ).json()
+    assert estimate["calls"] == 0 and estimate["models"][0]["calls"] == 0 and estimate["input_tokens"] == 0
+    without = (await client.post(url(session, "/estimate"), json={"models": [first]}, headers=session.headers)).json()
+    assert without["calls"] == 3
+
+    # a run that reuses every answer made no call: it cost $0, and it saved what the earlier live runs cost on average
+    third = await client.post(url(session), json={"models": [first], "optimization": reuse}, headers=session.headers)
+    await jobs.drain()
+    whole = (await client.get(url(session, f"/{third.json()['id']}/savings"), headers=session.headers)).json()
+    async with container.database.sessions() as db:
+        earlier = list(
+            (
+                await db.scalars(
+                    select(TestCaseRun).where(
+                        TestCaseRun.experiment_id.in_([stored.json()["id"], second["id"]]), TestCaseRun.attempts > 0
+                    )
+                )
+            ).all()
+        )
+    average = sum((r.cost for r in earlier if r.cost is not None), Decimal(0)) / len(earlier)
+    assert whole["reused_answers"] == 3 and Decimal(whole["actual_cost"]) == 0
+    assert abs(Decimal(whole["saved_usd"]) - average * 3) < Decimal("1e-9")
+
     # one model call of unknown cost makes the total unknown, never a smaller number
     async with container.database.sessions() as db:
         call = await db.scalar(select(LLMCall).where(LLMCall.experiment_id == second["id"]).limit(1))

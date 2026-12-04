@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.pagination import PageParams, keyset
 from app.modules.projects.models import Project
 from app.modules.registry.models import ModelProfile, ProviderCredential
+from app.modules.registry.schemas import PriceSource
 
 UPSERT_REFRESHED = (
     "display_name",
@@ -180,6 +181,17 @@ class RegistryRepository:
             ModelProfile.credential_id == credential_id, ModelProfile.model_name == model_name
         )
         return await self._session.scalar(query)
+
+    async def stale_litellm_profiles(self) -> list[ModelProfile]:
+        """Profiles priced from LiteLLM by code older than ADR 0042: it never wrote `price_version`, and it stored the
+        table's 0/0 placeholder for models the table did not know yet."""
+        query = select(ModelProfile).where(
+            ModelProfile.price_source == PriceSource.LITELLM, ModelProfile.price_version.is_(None)
+        )
+        return list((await self._session.scalars(query)).all())
+
+    async def update_profile(self, profile_id: uuid.UUID, values: dict[str, Any]) -> None:
+        await self._session.execute(update(ModelProfile).where(ModelProfile.id == profile_id).values(**values))
 
     async def set_selected(self, project_id: uuid.UUID, profile_ids: Sequence[uuid.UUID], selected: bool) -> None:
         if not profile_ids:

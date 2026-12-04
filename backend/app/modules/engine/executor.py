@@ -40,7 +40,7 @@ from app.modules.apps.repository import AppRepository
 from app.modules.apps.schemas import AppMode
 from app.modules.apps.simulator import SimulatedUser
 from app.modules.datasets.service import DatasetService
-from app.modules.engine.answer_cache import answer_key, reuse_enabled
+from app.modules.engine.answer_cache import answer_key, reuse_enabled, sent_params
 from app.modules.engine.domain import parse_output
 from app.modules.engine.models import Experiment, TestCaseRun
 from app.modules.engine.repository import EngineRepository
@@ -50,14 +50,13 @@ from app.modules.engine.service import ExperimentService
 from app.modules.engine.shadow import EarlyStopping
 from app.modules.engine.warmup import plan_warmups
 from app.modules.gateway.dependencies import build_gateway
-from app.modules.gateway.domain import PASSTHROUGH_PARAMETERS, allowed_parameters, filter_params
 from app.modules.gateway.schemas import CallContext, CallPurpose, Message
 from app.modules.gateway.service import GatewayService
 from app.modules.gateway.spend import SpendGuard
-from app.modules.prompts.domain import render
+from app.modules.prompts.domain import render, system_is_fixed
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
-from app.modules.registry.schemas import CallTarget, ParameterRange
+from app.modules.registry.schemas import CallTarget
 from app.modules.registry.service import RegistryService
 
 SCORE_JOB = "evaluation.score_experiment"
@@ -332,7 +331,12 @@ class ChunkExecutor:
                 messages,
                 row.params,
                 CallPurpose.TEST_RUN,
-                CallContext(project_id=experiment.project_id, experiment_id=experiment.id, test_case_run_id=row.id),
+                CallContext(
+                    project_id=experiment.project_id,
+                    experiment_id=experiment.id,
+                    test_case_run_id=row.id,
+                    shared_prefix=system_is_fixed(prompt.system_template),
+                ),
             )
             text, cut = bound(result.text, self._settings.stored_answer_max_chars)
             values |= {
@@ -389,14 +393,7 @@ class ChunkExecutor:
     # Optimization (ADR 0042): answer reuse and budget reservation ---------------------------------------------
 
     def _sent_params(self, target: CallTarget, params: dict[str, Any]) -> dict[str, Any]:
-        """The parameters the gateway will send (after its filter); the stored ones when the filter refuses them,
-        so the gateway reports that refusal itself."""
-        allowed = allowed_parameters(target.profile, self._registry.catalog.json_mode_parameter)
-        allowed.update({name: ParameterRange() for name in params if name in PASSTHROUGH_PARAMETERS})
-        try:
-            return dict(filter_params(params, allowed).sent)
-        except AppError:
-            return dict(params)
+        return sent_params(target, params, self._registry.catalog.json_mode_parameter)
 
     async def _reuse(
         self, experiment: Experiment, row: TestCaseRun, values: dict[str, Any], sent: dict[str, Any], key: str
