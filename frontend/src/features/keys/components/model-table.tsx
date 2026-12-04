@@ -30,8 +30,9 @@ import { isNoiseModel } from "../domain"
 import { formatPricePair, formatTokens } from "@/lib/format"
 
 import { KEYS_COPY } from "../copy"
+import { ModelDetails } from "./model-details"
 
-const ROW_HEIGHT = 52
+const ROW_HEIGHT = 68
 const SEARCHABLE_COLUMNS = new Set(["model", "provider"])
 
 const features = tableFeatures({
@@ -159,6 +160,7 @@ export function ModelTable({ models, providerNames, selected, onToggle }: Props)
               <div className="text-muted-foreground truncate font-mono text-xs">
                 {row.original.model_name}
               </div>
+              <ModelDetails model={row.original} />
             </div>
           ),
         }),

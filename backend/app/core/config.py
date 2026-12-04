@@ -82,7 +82,8 @@ class Settings(BaseSettings):
     llm_backoff_base_s: float = 0.5
     llm_backoff_max_s: float = 30.0
     json_repair_attempts: int = 1
-    prompt_template_max_chars: int = 200_000
+    # only an abuse ceiling: the real limit is the model's context window, checked per model by the planner
+    prompt_template_max_chars: int = 2_000_000
 
     storage_backend: str = "local"
     storage_root: Path = APP_DIR.parent / "data"
@@ -125,6 +126,13 @@ class Settings(BaseSettings):
     dedupe_similarity: float = 0.92
     engine_chunk_size: int = 50
     engine_provider_concurrency: int = 8
+    litellm_use_builtin_prices: bool = True
+    fit_abuse_ceiling_tokens: int = 4_000_000
+    cache_share_advice_threshold: float = 0.5
+    max_tokens_suggestion_margin: float = 1.25
+    engine_reservation_default_output_tokens: int = 4096
+    engine_ambiguous_hold_s: int = 900
+    answer_cache_enabled: bool = True
     engine_chunk_timeout_s: float = 1_800.0
     judge_concurrency: int = 24
     evaluation_timeout_s: float = 3_600.0
@@ -137,6 +145,10 @@ class Settings(BaseSettings):
     agreement_min_raw: float = 0.8
     agreement_min_kappa: float = 0.6
     compare_min_cases: int = 10
+    # Early stopping (ADR 0042): never decide below these, at this confidence
+    stopping_min_runs: int = 2
+    stopping_min_cases: int = 20
+    stopping_confidence: float = 0.95
     stored_answer_max_chars: int = 200_000
     judge_cache_enabled: bool = True
     judge_cache_recent_size: int = 2_048

@@ -10,6 +10,7 @@ single error-to-HTTP mapping, CORS for the frontend, and the /api/v1 routers.
 Run with `uvicorn --factory app.main:create_app`.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -25,8 +26,25 @@ from app.core.logging import configure_logging
 from app.modules.auth.api_tokens import ApiTokenAuthenticator
 from app.modules.gateway.service import configure_llm_runtime
 from app.modules.projects.access import check_permission_coverage
+from app.modules.registry.service import RegistryService
 from app.modules.traffic.router import otlp_router
 from app.workers.queue import CeleryJobQueue
+
+log = logging.getLogger(__name__)
+
+
+async def reprice_stale_profiles(container: Container) -> None:
+    """Profiles priced by older code carry a $0 placeholder; fix them once per start. A failure only logs: the app
+    still starts, and refreshing the models fixes the prices too."""
+    try:
+        async with container.database.sessions() as session:
+            count = await RegistryService(session, container).reprice_stale_profiles()
+            await session.commit()
+    except Exception:
+        log.warning("could not re-price model profiles from older versions", exc_info=True)
+        return
+    if count:
+        log.info("re-priced %d model profiles from older versions", count)
 
 
 def create_app(settings: Settings | None = None, jobs: JobQueue | None = None) -> FastAPI:
@@ -39,6 +57,7 @@ def create_app(settings: Settings | None = None, jobs: JobQueue | None = None) -
         configure_llm_runtime(settings)
         app.state.container = Container.build(settings, jobs=jobs or CeleryJobQueue())
         app.state.container.api_tokens = ApiTokenAuthenticator(app.state.container.database)
+        await reprice_stale_profiles(app.state.container)
         yield
         await app.state.container.close()
 

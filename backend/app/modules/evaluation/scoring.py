@@ -84,6 +84,7 @@ NOT_TRYABLE = "Only a judged check can be tried on an answer."
 NOT_APPLICABLE = "This check does not apply to this answer: it uses the test case's own rubric and the case has none."
 NO_SUCH_ANSWER = "This answer doesn't belong to this experiment, or it has no output to judge."
 JUDGE_FAILED = "The judge could not score this answer: {why}"
+NOT_JUDGED = "not judged: failed {name}"
 SKIPPED_FAST = "Skipped: a required free check already failed this answer, and fast scoring does not judge it then."
 COMBINED = "combined"
 FAST = "fast"
@@ -119,6 +120,7 @@ def eval_case(
 class ScoringService:
     def __init__(self, session: AsyncSession, container: Container) -> None:
         self._session = session
+        self._container = container
         self._settings = container.settings
         self._registry = RegistryService(session, container)
         self._gateway: GatewayService = build_gateway(container, self._registry)
@@ -244,9 +246,21 @@ class ScoringService:
             await self._experiments.transition(
                 experiment, ExperimentStatus.COMPLETED, values={"completed_at": utcnow()}
             )
+        await self._log_shadow(experiment)
         if experiment.origin is ExperimentOrigin.OPTIMIZATION:
             await self._session.commit()
             self._jobs.enqueue(ADVANCE_JOB, experiment_id=str(experiment.id))
+
+    async def _log_shadow(self, experiment: Experiment) -> None:
+        """Early stopping's shadow log for dropped candidates (ADR 0042): replayed from the finished scores."""
+        if not experiment.optimization.get("drop_weak_candidates"):
+            return
+        from app.modules.engine.shadow import record_after_scoring
+        from app.modules.evaluation.results import ResultsService
+
+        outcomes = await ResultsService.from_container(self._session, self._container).outcomes(experiment)
+        await record_after_scoring(self._session, self._settings, experiment, outcomes)
+        await self._session.commit()
 
     async def _spec(self, experiment: Experiment) -> TaskSpec:
         version = await self._datasets.approved_version(experiment.project_id, experiment.dataset_version_id)
@@ -366,37 +380,45 @@ class ScoringService:
         limit: asyncio.Semaphore,
         shared: dict[str, "asyncio.Future[Any]"],
     ) -> list[Score | Unscored | None]:
-        """Every check of one answer. Accurate mode (the default) runs them side by side, each judged check in
-        its own judge call. Fast mode runs the free checks first and then scores the judged ones together in
-        one judge call (several only when there are at least `combined_judge_min_checks` of them)."""
-        if target is None or not self._fast(experiment):
-            return list(
-                await asyncio.gather(
-                    *(
-                        self._evaluate_once(config, case, target, context, limit, shared)
-                        for config, context in zip(configs, contexts, strict=True)
-                    )
-                )
-            )
+        """Every check of one answer. Rule and code checks always run first (free, no model); the judged checks
+        follow. Accurate mode (the default) then runs each judged check in its own judge call; fast mode scores
+        them together in one judge call (several only when there are at least `combined_judge_min_checks` of
+        them). When an answer already failed a required free check, its judged checks are not judged: always in
+        fast mode when `fast_skip_judges_after_required_failure` is set, and in either mode when the experiment
+        opted into `skip_judge_on_hard_fail`. They are then unscored with the reason, never a pass (ADR 0016)."""
         settings = self._settings
+        fast = target is not None and self._fast(experiment)
         results: list[Score | Unscored | None] = [None] * len(configs)
         free = [i for i, config in enumerate(configs) if config.config.get("kind") != DEEPEVAL]
-        asked = [
-            i
-            for i, config in enumerate(configs)
-            if config.config.get("kind") == DEEPEVAL and instructions_for(config.config, case) is not None
-        ]
+        judged = [i for i, config in enumerate(configs) if config.config.get("kind") == DEEPEVAL]
+        asked = [i for i in judged if instructions_for(configs[i].config, case) is not None]
         done = await asyncio.gather(
             *(self._evaluate_once(configs[i], case, target, contexts[i], limit, shared) for i in free)
         )
         for i, result in zip(free, done, strict=True):
             results[i] = result
-        if settings.fast_skip_judges_after_required_failure and any(
-            configs[i].required and isinstance(r, Score) and not r.passed for i, r in zip(free, done, strict=True)
-        ):
+        failed = next(
+            (
+                configs[i].evaluator_name
+                for i, r in zip(free, done, strict=True)
+                if configs[i].required and isinstance(r, Score) and not r.passed
+            ),
+            None,
+        )
+        opted = bool(experiment.optimization.get("skip_judge_on_hard_fail"))
+        if failed is not None and (opted or (fast and settings.fast_skip_judges_after_required_failure)):
+            reason = NOT_JUDGED.format(name=failed) if opted else SKIPPED_FAST
             for i in asked:
-                results[i] = Unscored(SKIPPED_FAST)
+                results[i] = Unscored(reason)
             return results
+        if not fast:
+            late = await asyncio.gather(
+                *(self._evaluate_once(configs[i], case, target, contexts[i], limit, shared) for i in judged)
+            )
+            for i, result in zip(judged, late, strict=True):
+                results[i] = result
+            return results
+        assert target is not None  # fast mode needs a judge
         size = max(settings.combined_judge_max_checks, 1)
         groups = [asked[start : start + size] for start in range(0, len(asked), size)]
         runs = await asyncio.gather(

@@ -178,5 +178,11 @@ export function toBody(
     split_scope: "all",
     param_sets: [],
     response_format: "text",
+    optimization: {
+      reuse_answers: false,
+      skip_judge_on_hard_fail: false,
+      early_stopping: "shadow",
+      drop_weak_candidates: false,
+    },
   }
 }

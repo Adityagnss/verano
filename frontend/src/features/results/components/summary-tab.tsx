@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils"
 
 import { RESULTS_COPY, TABS_COPY } from "../copy"
 import { bestOn, bestValue, verdict } from "../insights"
+import { SavingsLine } from "./savings-line"
+import { ShadowNote } from "./shadow-note"
 
 export function SummaryTab({
   projectId,
@@ -95,6 +97,8 @@ export function SummaryTab({
           }
         />
       </div>
+      <SavingsLine projectId={projectId} experimentId={experimentId} />
+      <ShadowNote projectId={projectId} experimentId={experimentId} />
       <section aria-labelledby="next-title" className="flex flex-col gap-3">
         <h2 id="next-title" className="text-base font-semibold">
           {TABS_COPY.nextTitle}

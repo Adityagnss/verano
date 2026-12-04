@@ -7,6 +7,7 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { CopyButton } from "@/components/common/copy-button"
 import { ErrorMessage } from "@/components/common/error-message"
 import { PageIntro } from "@/components/common/page-intro"
 import { Section } from "@/components/common/section"
@@ -63,9 +64,12 @@ export function TokensPage() {
             <span className="text-text-secondary">
               In CI, save it as VERANO_API_TOKEN. Close this message once you have copied it.
             </span>
-            <Button variant="outline" size="sm" className="self-start" onClick={() => setShown(null)}>
-              I have copied it
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={shown} label="Copy token" doneLabel="Token copied" variant="default" />
+              <Button variant="outline" size="sm" onClick={() => setShown(null)}>
+                I have copied it
+              </Button>
+            </div>
           </div>
         ) : null}
         <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
@@ -85,8 +89,8 @@ export function TokensPage() {
               value={scope}
               onChange={(e) => setScope(e.target.value as "write" | "read")}
             >
-              <option value="read">Read only (look and fetch prompts)</option>
-              <option value="write">Everything I can do</option>
+              <option value="read">Read only: look and fetch prompts (for CI)</option>
+              <option value="write">Read and write: everything I can do, like running tests</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">

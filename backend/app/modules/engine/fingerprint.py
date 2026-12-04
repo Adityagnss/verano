@@ -9,8 +9,9 @@ evaluator versions, the same models with the same settings and runs, the same sp
 That makes them *replicable* against each other; it says nothing about whether the answers
 match (*stable*), which depends on the provider.
 
-Left out on purpose: the name, the budget cap and the origin (they don't change what is
-asked), and settings a model ignores (they never reach it, so they don't change the call).
+Left out on purpose: the name, the budget cap, the origin and the `optimization` options (reuse,
+judge skipping, early stopping), none of which change what is asked, and settings a model ignores
+(they never reach it, so they don't change the call).
 """
 
 import hashlib

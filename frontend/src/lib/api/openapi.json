@@ -226,6 +226,55 @@
         "title": "ActivityRow",
         "type": "object"
       },
+      "Advice": {
+        "properties": {
+          "cache_share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CacheShare"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Warning"
+          },
+          "repeat_waste_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repeat Waste Usd"
+          },
+          "suggested_max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Max Tokens"
+          }
+        },
+        "title": "Advice",
+        "type": "object"
+      },
       "AgreementOut": {
         "description": "How often one judged check agrees with people on the answers they labelled (ADR 0017).",
         "properties": {
@@ -2251,6 +2300,51 @@
         },
         "title": "BulkReview",
         "type": "object"
+      },
+      "CacheShare": {
+        "properties": {
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "cacheable_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cacheable Fraction"
+          },
+          "first_variable_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Variable Line"
+          }
+        },
+        "title": "CacheShare",
+        "type": "object"
+      },
+      "CachingStyle": {
+        "description": "How a provider caches a repeated prompt prefix (ADR 0042): not at all, by itself, or only where marked.",
+        "enum": ["none", "automatic", "marked"],
+        "title": "CachingStyle",
+        "type": "string"
       },
       "CallDetail": {
         "properties": {
@@ -4867,6 +4961,66 @@
         "title": "DisputeOut",
         "type": "object"
       },
+      "EarlyStopMode": {
+        "enum": ["off", "shadow", "on"],
+        "title": "EarlyStopMode",
+        "type": "string"
+      },
+      "EstimateRange": {
+        "properties": {
+          "cost_known": {
+            "default": false,
+            "title": "Cost Known",
+            "type": "boolean"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "price_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Version"
+          },
+          "reserved_budget": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserved Budget"
+          }
+        },
+        "title": "EstimateRange",
+        "type": "object"
+      },
       "EvaluateOut": {
         "properties": {
           "notified": {
@@ -5252,6 +5406,15 @@
             ],
             "title": "Name"
           },
+          "optimization": {
+            "$ref": "#/components/schemas/OptimizationOptions",
+            "default": {
+              "drop_weak_candidates": false,
+              "early_stopping": "shadow",
+              "reuse_answers": false,
+              "skip_judge_on_hard_fail": false
+            }
+          },
           "param_sets": {
             "default": [],
             "items": {
@@ -5318,6 +5481,35 @@
           "cases": {
             "title": "Cases",
             "type": "integer"
+          },
+          "cost_high": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost High"
+          },
+          "cost_known": {
+            "default": false,
+            "title": "Cost Known",
+            "type": "boolean"
+          },
+          "cost_low": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Low"
           },
           "generation_cost": {
             "anyOf": [
@@ -5387,6 +5579,29 @@
           "price_known": {
             "title": "Price Known",
             "type": "boolean"
+          },
+          "price_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Version"
+          },
+          "reserved_budget": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserved Budget"
           },
           "total_cost": {
             "anyOf": [
@@ -5542,6 +5757,15 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "optimization": {
+            "$ref": "#/components/schemas/OptimizationOptions",
+            "default": {
+              "drop_weak_candidates": false,
+              "early_stopping": "shadow",
+              "reuse_answers": false,
+              "skip_judge_on_hard_fail": false
+            }
           },
           "origin": {
             "$ref": "#/components/schemas/ExperimentOrigin"
@@ -5992,6 +6216,74 @@
         },
         "required": ["format", "columns", "row_count", "sample_rows"],
         "title": "FileProfile",
+        "type": "object"
+      },
+      "FitCheck": {
+        "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "fits": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fits"
+          },
+          "model_profile_id": {
+            "format": "uuid",
+            "title": "Model Profile Id",
+            "type": "string"
+          },
+          "over_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over By"
+          },
+          "suggested_models": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Models",
+            "type": "array"
+          },
+          "tokens_needed": {
+            "title": "Tokens Needed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model_profile_id",
+          "display_name",
+          "tokens_needed",
+          "context_window",
+          "fits",
+          "over_by"
+        ],
+        "title": "FitCheck",
         "type": "object"
       },
       "FormatOut": {
@@ -8781,6 +9073,18 @@
             ],
             "title": "Cost"
           },
+          "cost_low": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Low"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -8950,6 +9254,65 @@
       },
       "ModelProfileOut": {
         "properties": {
+          "batch_input_price_per_mtok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Input Price Per Mtok"
+          },
+          "batch_output_price_per_mtok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Output Price Per Mtok"
+          },
+          "cache_read_price_per_mtok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Read Price Per Mtok"
+          },
+          "cache_ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Ttl Seconds"
+          },
+          "cache_write_price_per_mtok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Write Price Per Mtok"
+          },
+          "caching_style": {
+            "$ref": "#/components/schemas/CachingStyle",
+            "default": "none"
+          },
           "context_window": {
             "anyOf": [
               {
@@ -9005,6 +9368,17 @@
             ],
             "title": "Max Output Tokens"
           },
+          "min_cache_prefix_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Cache Prefix Tokens"
+          },
           "model_name": {
             "title": "Model Name",
             "type": "string"
@@ -9033,6 +9407,17 @@
           },
           "price_source": {
             "$ref": "#/components/schemas/PriceSource"
+          },
+          "price_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Version"
           },
           "provider": {
             "title": "Provider",
@@ -9329,6 +9714,32 @@
         },
         "required": ["authorization_url"],
         "title": "OidcStart",
+        "type": "object"
+      },
+      "OptimizationOptions": {
+        "description": "Cost and time savings an experiment opts into (ADR 0042). None of them changes what is asked.",
+        "properties": {
+          "drop_weak_candidates": {
+            "default": false,
+            "title": "Drop Weak Candidates",
+            "type": "boolean"
+          },
+          "early_stopping": {
+            "$ref": "#/components/schemas/EarlyStopMode",
+            "default": "shadow"
+          },
+          "reuse_answers": {
+            "default": false,
+            "title": "Reuse Answers",
+            "type": "boolean"
+          },
+          "skip_judge_on_hard_fail": {
+            "default": false,
+            "title": "Skip Judge On Hard Fail",
+            "type": "boolean"
+          }
+        },
+        "title": "OptimizationOptions",
         "type": "object"
       },
       "OptimizationStatus": {
@@ -10338,6 +10749,38 @@
         },
         "required": ["user_id", "name", "assigned", "done", "open"],
         "title": "PersonProgress",
+        "type": "object"
+      },
+      "PlannerPreview": {
+        "properties": {
+          "advice": {
+            "$ref": "#/components/schemas/Advice"
+          },
+          "blockers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateRange"
+          },
+          "fit": {
+            "items": {
+              "$ref": "#/components/schemas/FitCheck"
+            },
+            "title": "Fit",
+            "type": "array"
+          }
+        },
+        "required": ["fit", "advice", "estimate", "can_start"],
+        "title": "PlannerPreview",
         "type": "object"
       },
       "PriceSource": {
@@ -12306,6 +12749,75 @@
         "title": "RunStatus",
         "type": "string"
       },
+      "SavingsOut": {
+        "properties": {
+          "actual_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Cost"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "cached_input_tokens": {
+            "default": 0,
+            "title": "Cached Input Tokens",
+            "type": "integer"
+          },
+          "caching_used": {
+            "default": false,
+            "title": "Caching Used",
+            "type": "boolean"
+          },
+          "calls_avoided": {
+            "default": 0,
+            "title": "Calls Avoided",
+            "type": "integer"
+          },
+          "estimated_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost"
+          },
+          "judge_skipped": {
+            "default": 0,
+            "title": "Judge Skipped",
+            "type": "integer"
+          },
+          "reused_answers": {
+            "default": 0,
+            "title": "Reused Answers",
+            "type": "integer"
+          },
+          "saved_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Usd"
+          }
+        },
+        "title": "SavingsOut",
+        "type": "object"
+      },
       "ScoreDetail": {
         "properties": {
           "evaluator": {
@@ -12695,6 +13207,29 @@
         "enum": ["analyzing", "testing", "quick", "confirming", "done", "failed", "stopped"],
         "title": "SessionStage",
         "type": "string"
+      },
+      "ShadowDecisionOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "would_stop_at": {
+            "title": "Would Stop At",
+            "type": "integer"
+          }
+        },
+        "required": ["kind", "subject", "would_stop_at", "reason"],
+        "title": "ShadowDecisionOut",
+        "type": "object"
       },
       "SharedCredentialOut": {
         "description": "A key already added in another project of the same organization, which can be used here too.",
@@ -20717,6 +21252,124 @@
         "tags": ["experiments"]
       }
     },
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/savings": {
+      "get": {
+        "description": "What the run saved: calls avoided, cached tokens, estimated against actual cost.",
+        "operationId": "experiment_savings_api_v1_projects__project_id__experiments__experiment_id__savings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Experiment Savings",
+        "tags": ["experiments"]
+      }
+    },
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/shadow-decisions": {
+      "get": {
+        "description": "Where early stopping stopped or would have stopped a model's runs, or dropped a weak candidate.",
+        "operationId": "experiment_shadow_decisions_api_v1_projects__project_id__experiments__experiment_id__shadow_decisions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShadowDecisionOut"
+                  },
+                  "title": "Response Experiment Shadow Decisions Api V1 Projects  Project Id  Experiments  Experiment Id  Shadow Decisions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Experiment Shadow Decisions",
+        "tags": ["experiments"]
+      }
+    },
     "/api/v1/projects/{project_id}/external-results": {
       "get": {
         "operationId": "list_results_api_v1_projects__project_id__external_results_get",
@@ -24125,6 +24778,63 @@
         ],
         "summary": "Select Models",
         "tags": ["registry"]
+      }
+    },
+    "/api/v1/projects/{project_id}/planner/preview": {
+      "post": {
+        "description": "Everything the Run step shows before Start: fit per model, advice, the cost range and whether Start is\nallowed. Nothing is saved and no model is called.",
+        "operationId": "preview_api_v1_projects__project_id__planner_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": ["planner"]
       }
     },
     "/api/v1/projects/{project_id}/prompt-by-name/{name}": {

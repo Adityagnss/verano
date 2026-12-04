@@ -291,3 +291,35 @@ export function useEvidence(projectId: string, experimentId: string, answerId: s
     enabled,
   })
 }
+
+function experimentRoute(projectId: string, experimentId: string) {
+  return { params: experimentPath(projectId, experimentId) }
+}
+
+/** What caching, reused answers and skipped judge calls saved in one experiment. */
+export function useSavings(projectId: string, experimentId: string) {
+  return useQuery({
+    queryKey: ["projects", projectId, "savings", experimentId],
+    queryFn: () =>
+      call(() =>
+        api.GET(
+          "/api/v1/projects/{project_id}/experiments/{experiment_id}/savings",
+          experimentRoute(projectId, experimentId),
+        ),
+      ),
+  })
+}
+
+/** Where early stopping would have stopped or dropped something (shadow mode) or did. */
+export function useShadowDecisions(projectId: string, experimentId: string) {
+  return useQuery({
+    queryKey: ["projects", projectId, "shadow-decisions", experimentId],
+    queryFn: () =>
+      call(() =>
+        api.GET(
+          "/api/v1/projects/{project_id}/experiments/{experiment_id}/shadow-decisions",
+          experimentRoute(projectId, experimentId),
+        ),
+      ),
+  })
+}

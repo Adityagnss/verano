@@ -42,6 +42,9 @@ class CallContext(BaseModel):
     trace_id: str | None = None
     parent_span_id: str | None = None
     labels: dict[str, str] = {}
+    # False when the leading system message differs between the calls of one job (it holds a case variable): a cache
+    # marker would then pay the write price on every call and never be read back.
+    shared_prefix: bool = True
 
 
 class LLMResult(BaseModel):
@@ -68,7 +71,10 @@ class ProviderResponse(BaseModel):
     output_tokens: int
     # Parts of the counts above, when the provider reports them (None: not reported)
     cached_input_tokens: int | None = None
+    cache_write_tokens: int | None = None
     reasoning_tokens: int | None = None
+    # The cost LiteLLM itself reported for the call, when it did (None: not reported)
+    cost_reported: Decimal | None = None
     model: str | None = None
     headers: dict[str, str] = {}
 

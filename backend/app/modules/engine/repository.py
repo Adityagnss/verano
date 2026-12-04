@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.pagination import PageParams, keyset
-from app.modules.engine.models import Experiment, ExperimentEvent, TestCaseRun
+from app.modules.engine.models import AnswerCache, Experiment, ExperimentEvent, TestCaseRun
 from app.modules.engine.schemas import ExperimentStatus, RunStatus
 from app.modules.gateway.models import LLMCall
 from app.modules.prompts.models import Prompt, PromptVersion
@@ -223,3 +223,21 @@ class EngineRepository:
             select(func.avg(TestCaseRun.cost)).where(TestCaseRun.experiment_id == experiment_id)
         )
         return None if value is None else Decimal(value)
+
+    async def answer(self, project_id: uuid.UUID, key: str) -> AnswerCache | None:
+        """A stored answer for this exact request, if any."""
+        return await self._session.scalar(
+            select(AnswerCache).where(AnswerCache.key == key, AnswerCache.project_id == project_id)
+        )
+
+    async def stored_answer_keys(self, project_id: uuid.UUID, keys: Sequence[str]) -> set[str]:
+        """Which of these request keys already have a stored answer."""
+        if not keys:
+            return set()
+        rows = await self._session.scalars(
+            select(AnswerCache.key).where(AnswerCache.project_id == project_id, AnswerCache.key.in_(list(keys)))
+        )
+        return set(rows.all())
+
+    async def store_answer(self, values: dict[str, Any]) -> None:
+        await self._session.execute(insert(AnswerCache).values(**values).on_conflict_do_nothing())

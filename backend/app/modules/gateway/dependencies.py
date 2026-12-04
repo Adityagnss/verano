@@ -13,6 +13,7 @@ from fastapi import Depends
 from app.core.container import Container, ContainerDep
 from app.core.database import SessionDep
 from app.modules.gateway.history import CallHistoryService
+from app.modules.gateway.plugins.cache_warmth import ValkeyCacheWarmth
 from app.modules.gateway.plugins.rate_limiter import ValkeyRateLimiter
 from app.modules.gateway.service import GatewayService, adaptive_policy
 from app.modules.registry.dependencies import RegistryServiceDep
@@ -27,7 +28,9 @@ def build_gateway(container: Container, registry: RegistryService) -> GatewaySer
         settings.rate_limit_acquire_timeout_s,
         settings.rate_limit_state_ttl_s,
     )
-    return GatewayService(registry, limiter, container.database.sessions, settings)
+    return GatewayService(
+        registry, limiter, container.database.sessions, settings, warmth=ValkeyCacheWarmth(container.valkey)
+    )
 
 
 def get_gateway(container: ContainerDep, registry: RegistryServiceDep) -> GatewayService:

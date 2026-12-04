@@ -16,11 +16,18 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, Numeric, String, Text, text
+from sqlalchemy import CHAR, ForeignKey, Index, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAtMixin, IdMixin, str_enum
-from app.modules.engine.schemas import ExperimentOrigin, ExperimentStatus, RunStatus, SplitScope
+from app.modules.engine.schemas import (
+    ExperimentOrigin,
+    ExperimentStatus,
+    ReservationStatus,
+    RunStatus,
+    SplitScope,
+    StopKind,
+)
 
 
 class Experiment(IdMixin, CreatedAtMixin, Base):
@@ -41,6 +48,8 @@ class Experiment(IdMixin, CreatedAtMixin, Base):
     snapshot: Mapped[dict[str, Any]]
     estimate: Mapped[dict[str, Any] | None]
     budget_cap: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    # OptimizationOptions (ADR 0042); not part of the configuration fingerprint
+    optimization: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     total_calls: Mapped[int] = mapped_column(default=0, server_default="0")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     started_at: Mapped[datetime | None]
@@ -103,3 +112,54 @@ class TestCaseRun(CreatedAtMixin, Base):
     completed_at: Mapped[datetime | None]
     trace_id: Mapped[str | None] = mapped_column(String(32))
     span_id: Mapped[str | None] = mapped_column(String(16))
+
+
+class BudgetReservation(IdMixin, CreatedAtMixin, Base):
+    """Money held before a call is sent, settled against the real cost after (ADR 0042).
+
+    A timeout stays `held`, then `ambiguous`, until the outcome is known. Rows are keyed like the
+    other per-experiment tables, so they can be partitioned by experiment creation time (ADR 0005).
+    """
+
+    __tablename__ = "budget_reservations"
+    __table_args__ = (Index(None, "experiment_id", "status"),)
+
+    experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiments.id", ondelete="CASCADE"))
+    test_case_run_id: Mapped[uuid.UUID | None]
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    status: Mapped[ReservationStatus] = mapped_column(str_enum(ReservationStatus, "reservation_status"))
+    settled_at: Mapped[datetime | None]
+    actual_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+
+
+class AnswerCache(IdMixin, CreatedAtMixin, Base):
+    """A stored model answer, reused when the whole request matches (ADR 0042).
+
+    The key is a SHA-256 hex digest of everything that shapes the answer. Separate from the judge
+    cache (ADR 0021), so a reused answer can be re-judged without a model call.
+    """
+
+    __tablename__ = "answer_cache"
+
+    key: Mapped[str] = mapped_column(CHAR(64), unique=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    model_profile_id: Mapped[uuid.UUID]
+    output: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cached_input_tokens: Mapped[int | None]
+    cache_write_tokens: Mapped[int | None]
+
+
+class StopDecision(IdMixin, CreatedAtMixin, Base):
+    """Where early stopping would have stopped or dropped, logged in shadow mode (ADR 0042)."""
+
+    __tablename__ = "stop_decisions"
+    # one row per subject, even when two worker sessions reach the same decision at once
+    __table_args__ = (Index(None, "experiment_id", "kind", "subject", unique=True),)
+
+    experiment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiments.id", ondelete="CASCADE"))
+    kind: Mapped[StopKind] = mapped_column(str_enum(StopKind, "stop_kind"))
+    subject: Mapped[str] = mapped_column(String(400))
+    would_stop_at: Mapped[int]
+    reason: Mapped[str] = mapped_column(Text)

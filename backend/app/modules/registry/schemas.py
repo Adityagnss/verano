@@ -96,11 +96,27 @@ class ProviderCatalog(BaseModel):
     providers: dict[str, ProviderSpec]
 
 
+class CachingStyle(StrEnum):
+    """How a provider caches a repeated prompt prefix (ADR 0042): not at all, by itself, or only where marked."""
+
+    NONE = "none"
+    AUTOMATIC = "automatic"
+    MARKED = "marked"
+
+
 class ModelOverride(BaseModel):
     context_window: int | None = None
     max_output_tokens: int | None = None
     input_price_per_mtok: Decimal | None = None
     output_price_per_mtok: Decimal | None = None
+    caching_style: CachingStyle | None = None
+    min_cache_prefix_tokens: int | None = None
+    cache_ttl_seconds: int | None = None
+    cache_read_price_per_mtok: Decimal | None = None
+    cache_write_price_per_mtok: Decimal | None = None
+    batch_input_price_per_mtok: Decimal | None = None
+    batch_output_price_per_mtok: Decimal | None = None
+    price_version: str | None = None
     parameters: dict[str, ParameterRange] = {}
     unsupported_parameters: list[str] = []
 
@@ -135,6 +151,12 @@ class ModelMetadata(BaseModel):
     output_price_per_mtok: Decimal | None = None
     supported_parameters: list[str] | None = None
     supports_system_messages: bool | None = None
+    caching_style: CachingStyle | None = None
+    cache_read_price_per_mtok: Decimal | None = None
+    cache_write_price_per_mtok: Decimal | None = None
+    batch_input_price_per_mtok: Decimal | None = None
+    batch_output_price_per_mtok: Decimal | None = None
+    price_version: str | None = None
 
 
 class PriceSource(StrEnum):
@@ -162,6 +184,14 @@ class ProfileDraft(BaseModel):
     input_price_per_mtok: Decimal | None
     output_price_per_mtok: Decimal | None
     price_source: PriceSource
+    caching_style: CachingStyle = CachingStyle.NONE
+    min_cache_prefix_tokens: int | None = None
+    cache_ttl_seconds: int | None = None
+    cache_read_price_per_mtok: Decimal | None = None
+    cache_write_price_per_mtok: Decimal | None = None
+    batch_input_price_per_mtok: Decimal | None = None
+    batch_output_price_per_mtok: Decimal | None = None
+    price_version: str | None = None
 
 
 class ProviderOut(BaseModel):
@@ -238,8 +268,23 @@ class ModelProfileOut(BaseModel):
     price_source: PriceSource
     price_known: bool
     is_selected: bool
+    caching_style: CachingStyle = CachingStyle.NONE
+    min_cache_prefix_tokens: int | None = None
+    cache_ttl_seconds: int | None = None
+    cache_read_price_per_mtok: Decimal | None = None
+    cache_write_price_per_mtok: Decimal | None = None
+    batch_input_price_per_mtok: Decimal | None = None
+    batch_output_price_per_mtok: Decimal | None = None
+    price_version: str | None = None
 
-    @field_serializer("input_price_per_mtok", "output_price_per_mtok")
+    @field_serializer(
+        "input_price_per_mtok",
+        "output_price_per_mtok",
+        "cache_read_price_per_mtok",
+        "cache_write_price_per_mtok",
+        "batch_input_price_per_mtok",
+        "batch_output_price_per_mtok",
+    )
     def _plain_price(self, value: Decimal | None) -> str | None:
         return None if value is None else f"{value.normalize():f}"
 

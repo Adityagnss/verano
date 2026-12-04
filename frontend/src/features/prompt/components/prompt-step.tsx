@@ -333,7 +333,11 @@ export function PromptStep({ projectId }: { projectId: string }) {
             description={PROMPT_COPY.reviewHint}
             className="h-fit lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto"
           >
-            <PromptCheck result={empty ? undefined : inspect.data} error={empty ? null : inspect.error} />
+            <PromptCheck
+              projectId={projectId}
+              result={empty ? undefined : inspect.data}
+              error={empty ? null : inspect.error}
+            />
           </Section>
         ) : null}
       </div>
@@ -351,6 +355,7 @@ export function PromptStep({ projectId }: { projectId: string }) {
                     <SheetDescription>{PROMPT_COPY.reviewHint}</SheetDescription>
                   </SheetHeader>
                   <PromptCheck
+                    projectId={projectId}
                     result={empty ? undefined : inspect.data}
                     error={empty ? null : inspect.error}
                   />

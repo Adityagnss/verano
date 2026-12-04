@@ -13,6 +13,7 @@ Records are written in their own session so spend is never lost with a caller's 
 """
 
 import asyncio
+import hashlib
 import json
 import random
 import secrets
@@ -28,24 +29,28 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.errors import AppError, CircuitOpen, ProviderError, RateLimited, StructuredOutputError
+from app.core.litellm_prices import price_version
 from app.core.security import utcnow
 from app.core.templates import render_system_prompt
-from app.core.tokens import estimate_tokens
+from app.core.tokens import count_tokens, estimate_tokens
 from app.modules.gateway.breaker import CircuitBreaker
 from app.modules.gateway.domain import (
     PASSTHROUGH_PARAMETERS,
+    PER_MILLION,
     AdaptivePolicy,
+    CachePlan,
     FilteredParams,
     PendingCall,
     allowed_parameters,
     backoff_delay,
-    compute_cost,
+    compute_call_cost,
     filter_params,
     parse_json,
     parse_rate_headers,
     should_retry,
     with_instruction,
 )
+from app.modules.gateway.plugins.cache_warmth import CacheWarmth, MemoryCacheWarmth
 from app.modules.gateway.plugins.litellm_client import LiteLLMClient, configure_litellm
 from app.modules.gateway.plugins.mock_provider import install_mock_provider
 from app.modules.gateway.plugins.rate_limiter import ValkeyRateLimiter
@@ -59,7 +64,7 @@ from app.modules.gateway.schemas import (
     ProviderResponse,
 )
 from app.modules.gateway.spend import SpendGuard
-from app.modules.registry.schemas import CallTarget, ParameterRange
+from app.modules.registry.schemas import CachingStyle, CallTarget, ParameterRange
 from app.modules.registry.service import RegistryService
 
 M = TypeVar("M", bound=BaseModel)
@@ -69,6 +74,11 @@ CIRCUIT_OPEN = (
     "Other providers are not affected. Resume or retry once it answers again."
 )
 _BREAKER: CircuitBreaker | None = None
+_MEMORY_WARMTH = MemoryCacheWarmth()
+DEFAULT_CACHE_TTL_S = 300
+DEFAULT_MIN_CACHE_PREFIX_TOKENS = 1024
+# A cache plan needs enough calls to repay the one that fills the cache
+MIN_CALLS_FOR_CACHE = 3
 
 
 def breaker_for(settings: Settings) -> CircuitBreaker:
@@ -83,6 +93,17 @@ def configure_llm_runtime(settings: Settings) -> None:
     configure_litellm()
     if settings.mock_provider_enabled:
         install_mock_provider(settings)
+
+
+def _shared_prefix(messages: list[Message]) -> str | None:
+    """The part of a prompt every case shares: the leading system message. A prompt with only a user message has no
+    separable shared part."""
+    return messages[0].content if messages and messages[0].role == "system" else None
+
+
+def _prefix_key(target: CallTarget, prefix: str) -> str:
+    material = f"{target.credential_id}\x1f{target.profile.litellm_model}\x1f{prefix}"
+    return hashlib.sha256(material.encode()).hexdigest()
 
 
 def adaptive_policy(settings: Settings) -> AdaptivePolicy:
@@ -106,7 +127,10 @@ class GatewayService:
         clock: Callable[[], datetime] = utcnow,
         spend: SpendGuard | None = None,
         breaker: CircuitBreaker | None = None,
+        warmth: CacheWarmth | None = None,
     ) -> None:
+        # Without a shared store the markers live in this process only (workers would not see each other's)
+        self._warmth = warmth or _MEMORY_WARMTH
         self._spend = spend or SpendGuard(sessions)
         self._registry = registry
         self._limiter = limiter
@@ -117,6 +141,70 @@ class GatewayService:
         self._jitter = jitter
         self._clock = clock
         self._breaker = breaker or breaker_for(settings)
+
+    async def cache_plan(self, target: CallTarget, messages: list[Message], planned_calls: int) -> CachePlan:
+        """Would sharing the leading system message across `planned_calls` calls pay off for this model?"""
+        profile = target.profile
+        prefix = _shared_prefix(messages)
+        if prefix is None:
+            return CachePlan(False, "", 0, "The prompt has no leading system message, so no shared part can be cached.")
+        key = _prefix_key(target, prefix)
+        tokens = count_tokens(profile.litellm_model, [prefix], self._settings.token_estimate_chars_per_token)
+        if profile.caching_style is CachingStyle.NONE:
+            return CachePlan(False, key, tokens, f"{profile.display_name} does not cache prompts.")
+        minimum = profile.min_cache_prefix_tokens or DEFAULT_MIN_CACHE_PREFIX_TOKENS
+        if tokens < minimum:
+            return CachePlan(
+                False, key, tokens, f"The shared part (about {tokens} tokens) is under the {minimum} minimum."
+            )
+        if planned_calls < MIN_CALLS_FOR_CACHE:
+            return CachePlan(
+                False, key, tokens, f"Only {planned_calls} calls are planned; caching needs {MIN_CALLS_FOR_CACHE}."
+            )
+        price, read = profile.input_price_per_mtok, profile.cache_read_price_per_mtok
+        if price is None or read is None:
+            return CachePlan(False, key, tokens, "The cache price is unknown, so a saving cannot be shown.")
+        # Automatic caches charge the normal price for the first call; marked ones charge a write price
+        write = (
+            price if profile.caching_style is CachingStyle.AUTOMATIC else (profile.cache_write_price_per_mtok or price)
+        )
+        plain = planned_calls * price
+        cached = write + (planned_calls - 1) * read
+        if cached >= plain:
+            return CachePlan(
+                False, key, tokens, "Cache reads are not cheaper than normal input here, so nothing is saved."
+            )
+        saved = (plain - cached) * tokens / PER_MILLION
+        return CachePlan(
+            True, key, tokens, f"About {tokens} shared tokens over {planned_calls} calls save roughly ${saved:.4f}."
+        )
+
+    async def is_warm(self, prefix_key: str) -> bool:
+        return bool(prefix_key) and await self._warmth.is_warm(prefix_key)
+
+    def _injection_points(
+        self, target: CallTarget, messages: list[Message], shared: bool = True
+    ) -> list[dict[str, Any]] | None:
+        """The Anthropic cache marker on the leading system message, only for `marked` models and only when that
+        message reaches the provider's minimum, and only when the job's calls share it (`shared`; a system message with
+        a case variable would pay the write price on every call and never be read). Never for automatic or
+        non-caching models."""
+        profile = target.profile
+        prefix = _shared_prefix(messages)
+        if not shared or profile.caching_style is not CachingStyle.MARKED or prefix is None:
+            return None
+        minimum = profile.min_cache_prefix_tokens or DEFAULT_MIN_CACHE_PREFIX_TOKENS
+        if count_tokens(profile.litellm_model, [prefix], self._settings.token_estimate_chars_per_token) < minimum:
+            return None
+        return [{"location": "message", "role": "system"}]
+
+    async def _note_warmth(self, call: PendingCall, response: ProviderResponse) -> None:
+        profile = call.target.profile
+        prefix = _shared_prefix(call.messages)
+        if prefix is None or profile.caching_style is CachingStyle.NONE:
+            return
+        if (response.cache_write_tokens or 0) > 0 or (response.cached_input_tokens or 0) > 0:
+            await self._warmth.mark(_prefix_key(call.target, prefix), profile.cache_ttl_seconds or DEFAULT_CACHE_TTL_S)
 
     async def complete(
         self,
@@ -280,6 +368,7 @@ class GatewayService:
             self._settings.assistant_timeout_s
             if call.purpose is CallPurpose.ASSISTANT
             else self._settings.llm_timeout_s,
+            self._injection_points(call.target, call.messages, call.context.shared_prefix),
         )
         return response, int((time.perf_counter() - began) * 1000)
 
@@ -298,9 +387,17 @@ class GatewayService:
         await self._limiter.record_success(
             target, headers, call.estimated_tokens, response.input_tokens + response.output_tokens
         )
-        cost = compute_cost(
-            response.input_tokens, response.output_tokens, profile.input_price_per_mtok, profile.output_price_per_mtok
+        cost = compute_call_cost(
+            response.input_tokens,
+            response.output_tokens,
+            response.cached_input_tokens or 0,
+            response.cache_write_tokens or 0,
+            profile.input_price_per_mtok,
+            profile.output_price_per_mtok,
+            profile.cache_read_price_per_mtok,
+            profile.cache_write_price_per_mtok,
         )
+        await self._note_warmth(call, response)
         outcome = {
             "status": CallStatus.SUCCEEDED,
             "response_model": response.model,
@@ -309,8 +406,11 @@ class GatewayService:
             "input_tokens": response.input_tokens,
             "output_tokens": response.output_tokens,
             "cached_input_tokens": response.cached_input_tokens,
+            "cache_write_tokens": response.cache_write_tokens,
             "reasoning_tokens": response.reasoning_tokens,
             "cost": cost,
+            "cost_reported": response.cost_reported,
+            "price_version": profile.price_version or price_version(),
             "latency_ms": latency_ms,
         }
         call_id = await self._record(call.record(self._clock()) | outcome)
