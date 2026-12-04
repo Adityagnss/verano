@@ -28,7 +28,7 @@ CACHE_SHARE_MOVE = (
     "Move it to the end to cache about {more}% more. This changes the prompt, so it is your call."
 )
 CACHE_SHARE_MOVE_OUT = (
-    "{variable} is in the system prompt, so {models} cannot cache it: they cache the system prompt only when it is "
+    "{variable} is in the system prompt, so {models} cannot cache it. The system prompt is cached only when it is "
     "the same for every case. Move {variable} into the user prompt to cache about {more}% more. This changes the "
     "prompt, so it is your call."
 )
