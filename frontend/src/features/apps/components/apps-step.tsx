@@ -109,7 +109,7 @@ export function AppsStep({ projectId }: { projectId: string }) {
     setChecks((c) => ({ ...c, [id]: { ok: reading.ok, at: new Date(), ms } }))
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="apps"
         title={APPS_COPY.title}

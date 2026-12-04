@@ -15,8 +15,8 @@ export const TESTS_COPY = {
   title: "Create and approve your test cases",
   subtitle:
     "Verano first describes the task in a short card for you to confirm, then writes test cases for whatever your data doesn't cover. Review them, then approve.",
-  noPrompt: "Save a prompt first (step 2). Test cases are written for it.",
-  noModels: "Add a key and pick a model in step 1. It writes the test cases.",
+  noPrompt: "Test cases are written for your prompt, so save a prompt first.",
+  noModels: "A model writes the test cases. Add a key and pick a model first.",
   howItWorks: [
     "Verano reads your prompt and data and describes the task in a short card.",
     "You confirm or correct it; everything else is written from it.",

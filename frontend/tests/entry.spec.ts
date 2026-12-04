@@ -17,7 +17,7 @@ test("first visit offers three paths; Home shows the pipeline and the next step"
   // project Home: the pipeline, the next step and the side cards
   await expect(page).toHaveURL(/\/projects\/[^/]+$/)
   await expect(page.getByRole("list", { name: "Your progress" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Keys: Up next" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Connect models: Up next" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Connect a model provider" })).toBeVisible()
   await page
     .getByRole("link", { name: /Connect models/ })

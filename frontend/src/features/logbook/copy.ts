@@ -15,7 +15,7 @@ export const LOGBOOK_COPY = {
   result: { all: "All results", true: "Passed", false: "Failed" },
   columns: {
     time: { label: "Time", hint: "When the model was asked." },
-    experiment: { label: "Experiment", hint: "The run this answer belongs to." },
+    experiment: { label: "Test run", hint: "The test run this answer belongs to." },
     version: { label: "Prompt", hint: "The prompt version that was tested (v1, v2 …)." },
     model: { label: "Model", hint: "The model that answered." },
     provider: { label: "Provider", hint: "The company serving the model." },
@@ -45,7 +45,7 @@ export const LOGBOOK_COPY = {
     max_tokens: { label: "Max tokens", hint: "Longest reply allowed." },
     attempts: { label: "Attempts", hint: "How many tries the call needed." },
   },
-  noAnswers: "No answers yet. Run an experiment (step 5) and every answer will be logged here.",
+  noAnswers: "No answers yet. Start a test run on Run the test and every answer will be logged here.",
   noMatch: "No answers match these filters.",
   export: "Export CSV",
   columnsMenu: "Columns",

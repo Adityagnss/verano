@@ -40,7 +40,7 @@ export function TrafficStep({ projectId }: { projectId: string }) {
     hasAlertRule: (rules.data ?? []).length > 0,
   }
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="traffic"
         title={PAGE.label}
@@ -58,7 +58,7 @@ export function TrafficStep({ projectId }: { projectId: string }) {
       <Checklist state={state} onOpen={(key) => setTab(TAB_OF[key])} />
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <div className="overflow-x-auto">
-          <TabsList>
+          <TabsList variant="line" className="h-auto min-h-10 w-max">
             {TABS.map((t) => (
               <TabsTrigger key={t} value={t} className="min-h-10 px-3">
                 {C.tabs[t]}

@@ -1,7 +1,8 @@
 /**
  * Step 1, Keys: add provider keys, see what each key reaches, and choose the models to
  * test. The choice is kept on screen until the one primary action saves it, so browsing
- * and un-ticking are free; saving sends only what changed.
+ * and un-ticking are free; saving sends only what changed. The bottom "Continue" bar appears once a
+ * key exists (before that the provider grid is the only thing to do).
  */
 "use client"
 
@@ -83,7 +84,7 @@ export function KeysStep({ projectId }: { projectId: string }) {
 
   const unknownPrice = (models.data ?? []).some((m) => selected.has(m.id) && !m.price_known)
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="keys"
         title={PAGE.label}
@@ -96,6 +97,8 @@ export function KeysStep({ projectId }: { projectId: string }) {
           (credentials.data?.length ?? 0) === 0 ? (
             <Button
               size="lg"
+              variant="outline"
+              className="max-sm:hidden"
               onClick={() => document.getElementById("providers")?.scrollIntoView({ behavior: "smooth" })}
             >
               {KEYS_COPY.intro.connectFirst}
@@ -148,28 +151,30 @@ export function KeysStep({ projectId }: { projectId: string }) {
             onToggle={toggle}
           />
         ) : (
-          <EmptyState title={KEYS_COPY.noModelsTitle} description={KEYS_COPY.noModelsDescription} />
+          <EmptyState bare title={KEYS_COPY.noModelsTitle} description={KEYS_COPY.noModelsDescription} />
         )}
       </Section>
-      <PageActions
-        summary={
-          <div className="flex flex-col gap-1">
-            <span>{KEYS_COPY.selected(selected.size)}</span>
-            {unknownPrice ? (
-              <span className="text-warning-strong">{KEYS_COPY.unknownPriceWarning}</span>
-            ) : null}
-            <ErrorMessage error={save.error} />
-          </div>
-        }
-      >
-        <Button
-          size="lg"
-          onClick={() => void saveSelection().catch(() => undefined)}
-          disabled={selected.size === 0 || save.isPending}
+      {(credentials.data?.length ?? 0) > 0 || selected.size > 0 ? (
+        <PageActions
+          summary={
+            <div className="flex flex-col gap-1">
+              <span>{KEYS_COPY.selected(selected.size)}</span>
+              {unknownPrice ? (
+                <span className="text-warning-strong">{KEYS_COPY.unknownPriceWarning}</span>
+              ) : null}
+              <ErrorMessage error={save.error} />
+            </div>
+          }
         >
-          {KEYS_COPY.continueWith(selected.size)}
-        </Button>
-      </PageActions>
+          <Button
+            size="lg"
+            onClick={() => void saveSelection().catch(() => undefined)}
+            disabled={selected.size === 0 || save.isPending}
+          >
+            {KEYS_COPY.continueWith(selected.size)}
+          </Button>
+        </PageActions>
+      ) : null}
       <AddKeyDialog projectId={projectId} provider={adding} onClose={() => setAdding(null)} />
     </div>
   )

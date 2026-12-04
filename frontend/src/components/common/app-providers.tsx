@@ -10,6 +10,7 @@ import { ThemeProvider } from "next-themes"
 import { type ReactNode, useState } from "react"
 
 import { MotionProvider } from "@/components/common/motion-provider"
+import { useBreakpoint } from "@/components/common/use-breakpoint"
 import { Toaster } from "@/components/ui/sonner"
 import { ApiError } from "@/lib/api/client"
 
@@ -21,6 +22,20 @@ function shouldRetry(failures: number, error: unknown): boolean {
   return !clientError && failures < MAX_RETRIES
 }
 
+/** Toasts: top right on wide screens (bottom right would cover the sticky PageActions button),
+ * top centre on phones. Sonner's own enter/exit motion, which honours reduced motion. */
+function ResponsiveToaster() {
+  const wide = useBreakpoint().atLeast("sm")
+  return (
+    <Toaster
+      position={wide ? "top-right" : "top-center"}
+      offset={{ top: 64 }}
+      mobileOffset={{ top: 64 }}
+      richColors
+    />
+  )
+}
+
 export function AppProviders({ children }: { children: ReactNode }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry, staleTime: STALE_MS } } }),
@@ -29,7 +44,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         <MotionProvider>{children}</MotionProvider>
-        <Toaster position="top-right" richColors />
+        <ResponsiveToaster />
       </QueryClientProvider>
     </ThemeProvider>
   )

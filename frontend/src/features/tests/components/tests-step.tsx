@@ -10,12 +10,13 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { EmptyState } from "@/components/common/empty-state"
+import { GateState } from "@/components/common/gate-state"
 import { ErrorMessage } from "@/components/common/error-message"
 import { PageActions } from "@/components/common/page-actions"
 import { Section } from "@/components/common/section"
 import { StatusBadge } from "@/components/common/status-badge"
 import { PageIntro } from "@/components/common/page-intro"
+import { Summary } from "@/components/common/text-link"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -25,6 +26,8 @@ import { CheckLibrary } from "@/features/checks/components/check-library"
 import { useCurrentPrompt } from "@/features/prompt/hooks"
 import type { DatasetVersionOut, GenerationRequest } from "@/lib/api/types"
 import { formatCost } from "@/lib/format"
+import { SUCCESS_POP } from "@/lib/motion"
+import { cn } from "@/lib/utils"
 import { useDebounced } from "@/lib/use-debounced"
 
 import { TESTS_COPY } from "../copy"
@@ -50,7 +53,7 @@ const PAGE = ALL_PROJECT_PAGES.find((p) => p.key === "tests")!
 function Approved({ version }: { version: DatasetVersionOut }) {
   return (
     <div className="bg-success-soft ring-success/25 text-success-strong flex items-start gap-3 rounded-xl p-4 ring-1">
-      <CircleCheck className="mt-0.5 size-5 shrink-0" />
+      <CircleCheck className={cn("mt-0.5 size-5 shrink-0", SUCCESS_POP)} aria-hidden />
       <div className="text-sm">
         <p className="font-semibold">{TESTS_COPY.approvedTitle(version.version)}</p>
         <p>{TESTS_COPY.split(version.by_split.optimize ?? 0, version.by_split.holdout ?? 0)}</p>
@@ -137,29 +140,29 @@ export function TestsStep({ projectId }: { projectId: string }) {
       }
     : null
 
-  if (prompt.data === null)
+  const intro = (hasContent: boolean) => (
+    <PageIntro
+      storageKey="tests"
+      title={PAGE.label}
+      what={TESTS_COPY.what}
+      whenToUse={TESTS_COPY.whenToUse}
+      youGet={TESTS_COPY.youGet}
+      learnMore="tests"
+      hasContent={hasContent}
+    />
+  )
+  const gate =
+    prompt.data === null
+      ? { blockedBy: "prompt", description: TESTS_COPY.noPrompt }
+      : suggestion.data && models.length === 0
+        ? { blockedBy: "keys", description: TESTS_COPY.noModels }
+        : null
+  if (gate)
     return (
-      <EmptyState
-        title={TESTS_COPY.title}
-        description={TESTS_COPY.noPrompt}
-        action={
-          <Link href={`/projects/${projectId}/prompt`} className="text-accent text-sm">
-            →
-          </Link>
-        }
-      />
-    )
-  if (suggestion.data && models.length === 0)
-    return (
-      <EmptyState
-        title={TESTS_COPY.title}
-        description={TESTS_COPY.noModels}
-        action={
-          <Link href={`/projects/${projectId}/keys`} className="text-accent text-sm">
-            →
-          </Link>
-        }
-      />
+      <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
+        {intro(false)}
+        <GateState projectId={projectId} blockedBy={gate.blockedBy} description={gate.description} />
+      </div>
     )
 
   async function describe() {
@@ -218,16 +221,8 @@ export function TestsStep({ projectId }: { projectId: string }) {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
-      <PageIntro
-        storageKey="tests"
-        title={PAGE.label}
-        what={TESTS_COPY.what}
-        whenToUse={TESTS_COPY.whenToUse}
-        youGet={TESTS_COPY.youGet}
-        learnMore="tests"
-        hasContent={total > 0}
-      />
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6">
+      {intro(total > 0)}
       <ErrorMessage
         error={prompt.error ?? version.error ?? suggestion.error ?? spec.error ?? draftSpec.error}
       />
@@ -316,9 +311,7 @@ export function TestsStep({ projectId }: { projectId: string }) {
           </div>
           <p className="text-text-muted text-xs">{TESTS_COPY.sizeHint}</p>
           <details className="group">
-            <summary className="text-accent min-h-10 cursor-pointer py-2 text-sm">
-              {TESTS_COPY.advanced}
-            </summary>
+            <Summary className="min-h-10 py-2 text-sm">{TESTS_COPY.advanced}</Summary>
             <div className="flex flex-col gap-1.5 pt-2 sm:max-w-xs">
               <Label htmlFor="budget">{TESTS_COPY.budget}</Label>
               <Input

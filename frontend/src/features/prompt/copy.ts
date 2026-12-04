@@ -40,7 +40,8 @@ export const PROMPT_COPY = {
   user: "User prompt",
   userHint:
     "The message sent for each test case, with its {{ variables }}. Optional if you write a system prompt.",
-  parameters: "Default parameters",
+  parameters: "Model settings (optional)",
+  parametersHint: "Leave empty to use each model's own defaults.",
   temperature: "Temperature",
   maxTokens: "Max reply tokens",
   changeReason: "What changed (optional, written for you if left empty)",
@@ -65,7 +66,7 @@ export const PROMPT_COPY = {
   tooLong: (model: string, tokens: number) =>
     `Too long for ${model} (about ${tokens.toLocaleString()} tokens)`,
   unknownWindow: (model: string) => `${model}: context size unknown`,
-  noModels: "Select models in step 1 to check the context size.",
+  noModels: "Select models in Connect models to check the context size.",
   preview: "Preview with your first test case",
   version: (n: number) => `Saved as version ${n}`,
   save: "Save prompt",

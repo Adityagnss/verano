@@ -13,7 +13,7 @@
 import { Search } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { type ReactNode, useEffect, useSyncExternalStore } from "react"
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react"
 
 import { CommandPalette, openCommandPalette } from "@/components/common/command-palette"
 import { Logo } from "@/components/common/logo"
@@ -38,6 +38,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { DURATION, EASE_OUT, cssEase, ms } from "@/lib/motion"
 
 import { AccountMenu } from "./account-menu"
 
@@ -76,26 +77,58 @@ function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1
           return (
-            <BreadcrumbItem
-              key={`${crumb.label}-${index}`}
-              className={last ? "min-w-0" : "hidden min-w-0 sm:inline-flex"}
-            >
-              {last || !crumb.href ? (
-                <BreadcrumbPage className="block max-w-[14rem] truncate sm:max-w-xs lg:max-w-md">
-                  {crumb.label}
-                </BreadcrumbPage>
-              ) : (
-                <BreadcrumbLink render={<Link href={crumb.href} />} className="block max-w-[10rem] truncate">
-                  {crumb.label}
-                </BreadcrumbLink>
-              )}
+            <Fragment key={`${crumb.label}-${index}`}>
+              <BreadcrumbItem className={last ? "min-w-0" : "hidden min-w-0 sm:inline-flex"}>
+                {last || !crumb.href ? (
+                  <BreadcrumbPage className="block max-w-[50vw] truncate sm:max-w-xs lg:max-w-md">
+                    {crumb.label}
+                  </BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink
+                    render={<Link href={crumb.href} />}
+                    className="block max-w-[10rem] truncate"
+                  >
+                    {crumb.label}
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
               {last ? null : <BreadcrumbSeparator className="hidden sm:block" />}
-            </BreadcrumbItem>
+            </Fragment>
           )
         })}
       </BreadcrumbList>
     </Breadcrumb>
   )
+}
+
+/**
+ * The new page's content fades in and rises 6px when the path changes (enter only, no exit, so
+ * navigation never waits). Not on first load. Opacity only under reduced motion. Runs on the
+ * compositor (Web Animations API, transform + opacity) and leaves no style behind.
+ */
+function useRouteEnter(pathname: string) {
+  const ref = useRef<HTMLElement>(null)
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    const el = ref.current
+    if (!el || typeof el.animate !== "function") return
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const animation = el.animate(
+      reduced
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: "translateY(6px)" },
+            { opacity: 1, transform: "none" },
+          ],
+      { duration: ms(reduced ? DURATION.reduced : DURATION.base), easing: cssEase(EASE_OUT) },
+    )
+    return () => animation.cancel()
+  }, [pathname])
+  return ref
 }
 
 function Frame({
@@ -118,6 +151,7 @@ function Frame({
   // `setOpen` changes whenever the sidebar toggles, so it must not be a dependency here.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setOpen(wide), [wide])
+  const mainRef = useRouteEnter(pathname)
   return (
     <>
       <Sidebar collapsible="icon">
@@ -142,7 +176,7 @@ function Frame({
         </a>
         <header
           data-slot="app-header"
-          className="border-border bg-background/85 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1.5 border-b px-2 backdrop-blur sm:gap-2 sm:px-4"
+          className="border-border bg-background/85 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-0.5 border-b px-2 backdrop-blur sm:gap-2 sm:px-4"
         >
           <SidebarTrigger className="size-10" aria-label="Open menu" />
           <Crumbs crumbs={crumbs} />
@@ -153,7 +187,7 @@ function Frame({
             <AccountMenu />
           </div>
         </header>
-        <main id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <main ref={mainRef} id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           {children}
         </main>
       </div>

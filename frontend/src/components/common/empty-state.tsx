@@ -4,6 +4,9 @@
  *
  *   <EmptyState icon={FileText} title="No prompt yet" description="Write the instructions to test."
  *     action={<Button>Write your prompt</Button>} />
+ *
+ * Inside a `Section` (already a bordered card) pass `bare`: no frame of its own, so it never
+ * reads as a card inside a card.
  */
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
@@ -23,16 +26,25 @@ export function EmptyState({
   description,
   action,
   icon: Icon,
+  bare = false,
   className,
 }: {
   title: string
   description: string
   action?: ReactNode
   icon?: LucideIcon
+  /** No border or background: for use inside a Section or another card. */
+  bare?: boolean
   className?: string
 }) {
   return (
-    <Empty className={cn("border-border-strong bg-card border py-12", className)}>
+    <Empty
+      data-variant={bare ? "bare" : "framed"}
+      className={cn(
+        bare ? "border-0 py-8" : "border-border-strong bg-card border border-dashed py-12",
+        className,
+      )}
+    >
       <EmptyHeader>
         {Icon ? (
           <EmptyMedia variant="icon" className="bg-lagoon-soft text-lagoon-strong size-10 rounded-xl">

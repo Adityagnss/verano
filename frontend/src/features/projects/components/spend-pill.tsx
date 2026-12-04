@@ -14,7 +14,7 @@ import { formatCost } from "@/lib/format"
 import { useCostSummary } from "../hooks"
 
 const PILL =
-  "ring-border bg-card hover:bg-subtle focus-visible:ring-ring inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm ring-1 focus-visible:ring-2 focus-visible:outline-none"
+  "ring-border bg-card hover:bg-subtle focus-visible:ring-ring inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm sm:px-3 ring-1 focus-visible:ring-2 focus-visible:outline-none"
 
 function ProjectCost({ projectId }: { projectId: string }) {
   const summary = useCostSummary(projectId).data
@@ -26,7 +26,7 @@ function ProjectCost({ projectId }: { projectId: string }) {
       aria-label={`Spent on models in this project: ${formatCost(summary?.cost)}. Open usage and spend.`}
       title={unknown ? COMMON_COPY.unknownPriceNote : COMMON_COPY.costSpent}
     >
-      <Wallet aria-hidden className="text-text-muted size-4" />
+      <Wallet aria-hidden className="text-text-muted hidden size-4 sm:block" />
       <span className="font-semibold tabular-nums">{formatCost(summary?.cost)}</span>
       {unknown ? <span className="text-warning-strong">+?</span> : null}
     </Link>

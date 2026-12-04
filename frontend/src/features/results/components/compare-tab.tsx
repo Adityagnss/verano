@@ -3,6 +3,8 @@
 
 import { Bar, BarChart, CartesianGrid, LabelList, Scatter, ScatterChart, XAxis, YAxis, ZAxis } from "recharts"
 
+import { useChartAnimation } from "@/components/common/use-chart-animation"
+
 import { Section } from "@/components/common/section"
 import { type ChartConfig, ChartContainer, ChartTooltip } from "@/components/ui/chart"
 import type { ModelMetricsOut } from "@/lib/api/types"
@@ -26,6 +28,7 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Recor
 }
 
 export function CompareTab({ models, ranked }: { models: ModelMetricsOut[]; ranked: boolean }) {
+  const anim = useChartAnimation()
   const value = bestValue(models)
   const points = models
     .filter((m) => m.quality !== null && m.cost_per_call !== null)
@@ -68,7 +71,7 @@ export function CompareTab({ models, ranked }: { models: ModelMetricsOut[]; rank
                   />
                   <ZAxis range={[90, 90]} />
                   <ChartTooltip content={<Tip />} />
-                  <Scatter data={points} fill="var(--color-chart-1)">
+                  <Scatter data={points} fill="var(--color-chart-1)" {...anim}>
                     <LabelList dataKey="model" position="top" className="fill-foreground" fontSize={11} />
                   </Scatter>
                 </ScatterChart>
@@ -97,7 +100,7 @@ export function CompareTab({ models, ranked }: { models: ModelMetricsOut[]; rank
                   <XAxis type="number" hide />
                   <YAxis type="category" dataKey="model" width={96} tickLine={false} axisLine={false} />
                   <ChartTooltip cursor={false} content={<Tip />} />
-                  <Bar dataKey="ms" fill="var(--color-chart-1)" radius={4}>
+                  <Bar dataKey="ms" fill="var(--color-chart-1)" radius={4} {...anim}>
                     <LabelList
                       dataKey="ms"
                       position="right"

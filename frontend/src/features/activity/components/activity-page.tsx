@@ -91,7 +91,7 @@ export function ActivityPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6 py-2">
+    <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
       <PageIntro
         storageKey="activity"
         title="Usage and spend"

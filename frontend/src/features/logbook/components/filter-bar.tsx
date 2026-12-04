@@ -128,7 +128,7 @@ export function FilterBar({
           }))}
         />
         <MultiSelect
-          label="Experiment"
+          label="Test run"
           value={filters.experiment_ids}
           onChange={(v) => set("experiment_ids", v)}
           choices={(options?.experiments ?? []).map((e) => ({

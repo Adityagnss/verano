@@ -114,14 +114,14 @@ export function DashboardPage({ projectId }: { projectId: string }) {
           detail={`${(data.cost?.calls ?? 0).toLocaleString()} model calls`}
         />
         <StatTile
-          label="Your experiments finished"
+          label="Your test runs finished"
           value={finished.length}
           detail={latest ? `latest: ${latest.label}` : "none yet"}
         />
         <StatTile
           label="Best pass rate (your latest run)"
           value={best === null ? "—" : pct(best)}
-          detail={latest ? `${latest.results.models.length} models compared` : "run an experiment first"}
+          detail={latest ? `${latest.results.models.length} models compared` : "start a test run first"}
           winner={best !== null && !(latest && unfairReasons(latest.experiment).length)}
         />
         <StatTile label="Prompt versions" value={data.versions.length} detail="saved so far" />

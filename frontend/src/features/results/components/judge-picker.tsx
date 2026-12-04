@@ -9,6 +9,8 @@ import { useState } from "react"
 
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/select"
+import { LINK_CLASS } from "@/components/common/text-link"
+import { cn } from "@/lib/utils"
 import { useModels } from "@/features/keys/hooks"
 import type { JudgeChoice } from "@/lib/api/types"
 
@@ -65,7 +67,7 @@ export function JudgePicker({
           <button
             type="button"
             id={id}
-            className="text-accent text-xs font-medium hover:underline"
+            className={cn(LINK_CLASS, "text-xs")}
             onClick={() => setChanging(true)}
           >
             {RESULTS_COPY.judgeChange}

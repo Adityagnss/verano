@@ -74,7 +74,8 @@ export function CaseTable({ projectId, versionId, items, frozen }: Props) {
     return [...byCategory.entries()]
   }, [items, source, status])
 
-  if (items.length === 0) return <EmptyState title={TESTS_COPY.tableHeading} description={TESTS_COPY.empty} />
+  if (items.length === 0)
+    return <EmptyState bare title={TESTS_COPY.tableHeading} description={TESTS_COPY.empty} />
   const error =
     actions.approveDrafts.error ??
     actions.deleteItem.error ??

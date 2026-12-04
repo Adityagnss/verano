@@ -2,6 +2,7 @@
 import Link from "next/link"
 
 import type { ExperimentEstimate } from "@/lib/api/types"
+import { LINK_CLASS } from "@/components/common/text-link"
 import { formatCost } from "@/lib/format"
 
 import { OPT_COPY } from "../copy"
@@ -12,7 +13,7 @@ export function EstimateRange({ estimate, projectId }: { estimate: ExperimentEst
       <div className="text-xs">
         <p className="text-warning-strong">
           {OPT_COPY.unknownPrice}.{" "}
-          <Link href={`/projects/${projectId}/keys`} className="text-accent underline">
+          <Link href={`/projects/${projectId}/keys`} className={`${LINK_CLASS} underline`}>
             {OPT_COPY.setPrice}
           </Link>
         </p>

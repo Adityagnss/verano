@@ -6,11 +6,10 @@
 "use client"
 
 import { CircleAlert, Download, Loader2 } from "lucide-react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-import { EmptyState } from "@/components/common/empty-state"
+import { GateState } from "@/components/common/gate-state"
 import { ErrorMessage } from "@/components/common/error-message"
 import { PageActions } from "@/components/common/page-actions"
 import { Section } from "@/components/common/section"
@@ -67,23 +66,29 @@ export function ResultsStep({ projectId, experimentId }: { projectId: string; ex
   const candidate = useCandidateFor(projectId, optimizing ? chosen : null)
   const saveCandidate = useSaveCandidate(projectId)
 
+  const page = ALL_PROJECT_PAGES.find((p) => p.key === "results")!
+  const intro = (hasContent: boolean) => (
+    <PageIntro
+      storageKey="results"
+      title={page.label}
+      what="Quality, cost and speed for every model that ran, side by side."
+      whenToUse="a test has finished and you want to know which model to use"
+      youGet="the best model, how sure we are, and every answer behind the numbers"
+      learnMore="results"
+      hasContent={hasContent}
+    />
+  )
   if (experiments.data && finished.length === 0)
     return (
-      <EmptyState
-        title={RESULTS_COPY.title}
-        description={RESULTS_COPY.none}
-        action={
-          <Link href={`/projects/${projectId}/run`} className="text-accent text-sm">
-            →
-          </Link>
-        }
-      />
+      <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
+        {intro(false)}
+        <GateState projectId={projectId} blockedBy="run" description={RESULTS_COPY.none} />
+      </div>
     )
   const metrics = results.data?.models ?? []
   const current = (experiments.data ?? []).find((e) => e.id === chosen)
   const unfair = current ? unfairReasons(current) : []
   const ranked = unfair.length === 0
-  const page = ALL_PROJECT_PAGES.find((p) => p.key === "results")!
   const alerts = (
     <>
       {results.data && !scored ? (
@@ -123,16 +128,8 @@ export function ResultsStep({ projectId, experimentId }: { projectId: string; ex
     </>
   )
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
-      <PageIntro
-        storageKey="results"
-        title={page.label}
-        what="Quality, cost and speed for every model that ran, side by side."
-        whenToUse="a test has finished and you want to know which model to use"
-        youGet="the best model, how sure we are, and every answer behind the numbers"
-        learnMore="results"
-        hasContent={metrics.length > 0}
-      />
+    <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
+      {intro(metrics.length > 0)}
       <div className="flex max-w-md flex-col gap-1.5">
         <Label htmlFor="experiment">{RESULTS_COPY.experiment}</Label>
         <NativeSelect
@@ -177,7 +174,7 @@ export function ResultsStep({ projectId, experimentId }: { projectId: string; ex
       {alerts}
       <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
         <div className="overflow-x-auto">
-          <TabsList aria-label={TABS_COPY.label} className="h-auto min-h-10 w-max">
+          <TabsList variant="line" aria-label={TABS_COPY.label} className="h-auto min-h-10 w-max">
             <TabsTrigger value="summary" className="min-h-9 px-3">
               {TABS_COPY.summary}
             </TabsTrigger>

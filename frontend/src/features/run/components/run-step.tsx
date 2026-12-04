@@ -5,14 +5,14 @@
  */
 "use client"
 
-import Link from "next/link"
 import { Fragment, useMemo, useState } from "react"
 
-import { EmptyState } from "@/components/common/empty-state"
+import { GateState } from "@/components/common/gate-state"
 import { ErrorMessage } from "@/components/common/error-message"
 import { PageActions } from "@/components/common/page-actions"
 import { Section } from "@/components/common/section"
 import { PageIntro } from "@/components/common/page-intro"
+import { Summary } from "@/components/common/text-link"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -176,20 +176,30 @@ export function RunStep({ projectId }: { projectId: string }) {
   const latest = experiments.data?.find((e) => e.origin === "manual")
   const busy = Boolean(latest && ["planned", "running", "evaluating"].includes(latest.status))
 
-  if (version.data !== undefined && !approved)
+  const intro = (hasContent: boolean) => (
+    <PageIntro
+      storageKey="run"
+      title={PAGE.label}
+      what={RUN_COPY.what}
+      whenToUse={RUN_COPY.whenToUse}
+      youGet={RUN_COPY.youGet}
+      learnMore="run"
+      hasContent={hasContent}
+    />
+  )
+  const gate =
+    version.data !== undefined && !approved
+      ? { blockedBy: "tests", description: RUN_COPY.notApproved }
+      : models.data && selected.length === 0
+        ? { blockedBy: "keys", description: RUN_COPY.noModels }
+        : null
+  if (gate)
     return (
-      <EmptyState
-        title={RUN_COPY.title}
-        description={RUN_COPY.notApproved}
-        action={
-          <Link href={`/projects/${projectId}/tests`} className="text-accent text-sm">
-            Approve test cases
-          </Link>
-        }
-      />
+      <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
+        {intro(false)}
+        <GateState projectId={projectId} blockedBy={gate.blockedBy} description={gate.description} />
+      </div>
     )
-  if (models.data && selected.length === 0)
-    return <EmptyState title={RUN_COPY.title} description={RUN_COPY.noModels} />
 
   const setAllRuns = (value: string) =>
     setRows(
@@ -200,16 +210,8 @@ export function RunStep({ projectId }: { projectId: string }) {
   const set = (m: ModelProfileOut, field: keyof Row, value: string | boolean) =>
     setRows({ ...rows, [m.id]: { ...(rows[m.id] ?? defaultRow(m)), [field]: value } })
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-6">
-      <PageIntro
-        storageKey="run"
-        title={PAGE.label}
-        what={RUN_COPY.what}
-        whenToUse={RUN_COPY.whenToUse}
-        youGet={RUN_COPY.youGet}
-        learnMore="run"
-        hasContent={Boolean(latest)}
-      />
+    <div className="mx-auto flex w-full max-w-[96rem] min-w-0 flex-col gap-6">
+      {intro(Boolean(latest))}
       <ErrorMessage error={models.error ?? version.error ?? experiments.error} />
       <DatasetWarnings projectId={projectId} />
       <div className="bg-subtle ring-border rounded-xl p-4 text-sm ring-1">
@@ -306,7 +308,7 @@ export function RunStep({ projectId }: { projectId: string }) {
           }
         />
         <details open={anyWrong || undefined} className="group">
-          <summary className="text-accent min-h-10 cursor-pointer py-2 text-sm">{RUN_COPY.expert}</summary>
+          <Summary className="min-h-10 py-2 text-sm">{RUN_COPY.expert}</Summary>
           <div className="mt-3 flex flex-col gap-6">
             <div className="grid gap-5 md:grid-cols-2">
               <PromptChooser

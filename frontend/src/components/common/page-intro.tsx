@@ -19,10 +19,11 @@
 "use client"
 
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { type ReactNode, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@/components/ui/button"
+import { DURATION, EASE_OUT } from "@/lib/motion"
 import { docsUrl } from "@/lib/nav"
 import { cn } from "@/lib/utils"
 
@@ -100,6 +101,7 @@ export function PageIntro({
     () => false,
   )
   const [reopened, setReopened] = useState(false)
+  const reduced = useReducedMotion()
 
   const expanded = reopened || (!dismissed && !hasContent)
 
@@ -116,12 +118,12 @@ export function PageIntro({
     <header
       data-testid="page-intro"
       data-expanded={expanded}
-      className={cn("border-border flex flex-col gap-4 border-b pb-5", className)}
+      className={cn("flex flex-col gap-4", className)}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1 basis-64">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
+        <div className="min-w-0 sm:flex-1 sm:basis-64">
           <h1 className="text-xl leading-tight font-semibold sm:text-2xl">{title}</h1>
-          {expanded ? null : <p className="text-text-secondary mt-1 text-sm">{what}</p>}
+          {expanded ? null : <p className="text-text-secondary mt-1 max-w-2xl text-sm">{what}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {expanded ? null : (
@@ -129,45 +131,49 @@ export function PageIntro({
               <ChevronDown aria-hidden /> Show help
             </Button>
           )}
-          {primaryAction}
+          {primaryAction ? (
+            <div className="w-full sm:w-auto [&>*]:w-full sm:[&>*]:w-auto">{primaryAction}</div>
+          ) : null}
         </div>
       </div>
       <AnimatePresence initial={false}>
         {expanded ? (
           <motion.div
             key="details"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ duration: reduced ? DURATION.reduced : DURATION.base, ease: EASE_OUT }}
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-3">
-              <p className="text-text-secondary max-w-3xl text-[0.95rem] leading-relaxed">{what}</p>
-              <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-text-muted text-xs font-semibold tracking-wide uppercase">
-                    Use it when
-                  </dt>
-                  <dd className="mt-0.5">{whenToUse}</dd>
+              <p className="text-text-secondary max-w-2xl text-[0.95rem] leading-relaxed">{what}</p>
+              <div className="grid gap-x-8 gap-y-2 text-sm lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-text-muted text-xs font-semibold tracking-wide uppercase">
+                      Use it when
+                    </dt>
+                    <dd className="mt-0.5">{whenToUse}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-text-muted text-xs font-semibold tracking-wide uppercase">You get</dt>
+                    <dd className="mt-0.5">{youGet}</dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+                  <a
+                    href={docsUrl(learnMore)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-lagoon-strong inline-flex min-h-10 items-center gap-1 font-medium underline"
+                  >
+                    Learn more <ExternalLink className="size-3.5" aria-hidden />
+                  </a>
+                  <Button variant="ghost" size="sm" onClick={collapse} aria-expanded className="min-h-10">
+                    <ChevronUp aria-hidden /> Hide help
+                  </Button>
                 </div>
-                <div>
-                  <dt className="text-text-muted text-xs font-semibold tracking-wide uppercase">You get</dt>
-                  <dd className="mt-0.5">{youGet}</dd>
-                </div>
-              </dl>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <a
-                  href={docsUrl(learnMore)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-lagoon-strong inline-flex min-h-10 items-center gap-1 font-medium underline"
-                >
-                  Learn more <ExternalLink className="size-3.5" aria-hidden />
-                </a>
-                <Button variant="ghost" size="sm" onClick={collapse} aria-expanded className="min-h-10">
-                  <ChevronUp aria-hidden /> Hide help
-                </Button>
               </div>
             </div>
           </motion.div>

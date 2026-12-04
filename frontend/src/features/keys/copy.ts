@@ -17,6 +17,8 @@ export const KEYS_COPY = {
   free: "Free · local",
   connected: (models: number) => `Connected · ${models} ${models === 1 ? "model" : "models"}`,
   notConnected: "Not connected",
+  allProviders: (n: number) => `Show all providers (${n})`,
+  fewerProviders: "Show fewer providers",
   intro: {
     what: "Add a key for each AI provider you use, then pick the models to test. Keys are encrypted and only their last 4 characters are shown.",
     whenToUse: "you are starting a project or want to compare another model",
@@ -37,7 +39,7 @@ export const KEYS_COPY = {
   noKeysTitle: "No keys yet",
   noKeysDescription: "Add a key above. Local Ollama needs no key, only its address.",
   modelsHeading: "Models to test",
-  modelsDescription: "Pick the models you want to compare. Nothing runs until you start an experiment.",
+  modelsDescription: "Pick the models you want to compare. Nothing runs until you start a test run.",
   noModelsTitle: "No models yet",
   noModelsDescription: "Once a key is added, its chat models appear here for you to choose from.",
   search: "Search models",

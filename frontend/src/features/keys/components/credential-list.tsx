@@ -34,7 +34,7 @@ export function CredentialList({ projectId, credentials, providerNames }: Props)
   const [removing, setRemoving] = useState<CredentialOut | null>(null)
 
   if (credentials.length === 0) {
-    return <EmptyState title={KEYS_COPY.noKeysTitle} description={KEYS_COPY.noKeysDescription} />
+    return <EmptyState bare title={KEYS_COPY.noKeysTitle} description={KEYS_COPY.noKeysDescription} />
   }
 
   async function refreshModels(id: string) {

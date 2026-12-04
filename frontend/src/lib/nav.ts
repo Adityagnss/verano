@@ -113,9 +113,12 @@ export const PROJECT_NAV: NavItem[] = [
   item("guide", "Prompting guide", "Techniques, templates and how to prove what works", BookOpen, "help"),
 ]
 
-/** Project-scoped page that sits in the account area of the sidebar (below the groups). */
+/**
+ * Project-scoped page that sits in the sidebar footer with Usage and spend (below the groups, no
+ * group label). It belongs with the production pages, not with Help.
+ */
 export const TRENDS_NAV: NavItem = {
-  ...item("dashboard", "Trends", "How prompts and models change over time", LineChart, "help"),
+  ...item("dashboard", "Trends", "How prompts and models change over time", LineChart, "production"),
 }
 
 /** Pages outside a project. */

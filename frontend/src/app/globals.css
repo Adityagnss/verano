@@ -140,3 +140,84 @@
     font-family: var(--font-mono);
   }
 }
+
+/*
+ * Motion tokens: timing only (no colour). Mirrored for motion/react in src/lib/motion.ts.
+ * Under reduced motion the press feedback disappears and the long durations shrink to a short
+ * fade; the rules below also drop movement (scale/translate) from popups, sheets and toasts.
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 140ms;
+  --duration-fast: 160ms;
+  --duration-base: 200ms;
+  --duration-slow: 280ms;
+  --duration-drawer: 320ms;
+  --duration-exit: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-press: 0ms;
+    --duration-slow: 120ms;
+    --duration-drawer: 120ms;
+  }
+  /* Popups, dialogs and sheets keep only their opacity fade. */
+  [data-starting-style],
+  [data-ending-style] {
+    scale: none !important;
+  }
+  [data-sheet][data-starting-style],
+  [data-sheet][data-ending-style] {
+    translate: none !important;
+  }
+}
+
+/* Native <details> disclosures (expert settings) open with a height + opacity transition where
+   the browser can interpolate to `auto`; elsewhere they open instantly, as before. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+    details::details-content {
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        height var(--duration-base) var(--ease-out),
+        opacity var(--duration-base) var(--ease-out),
+        content-visibility var(--duration-base) allow-discrete;
+    }
+    details[open]::details-content {
+      height: auto;
+      opacity: 1;
+    }
+  }
+}
+
+/* Skeletons stay invisible for 150ms (a fast load never flashes them), then pulse slowly; under
+   reduced motion they are a static block. */
+@keyframes skeleton-hold {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+[data-slot="skeleton"] {
+  animation: skeleton-hold 150ms linear;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="skeleton"] {
+    animation:
+      skeleton-hold 150ms linear,
+      skeleton-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) 150ms infinite;
+  }
+}
