@@ -4,7 +4,7 @@ import uuid
 from typing import Any
 
 from app.core.config import Settings
-from app.modules.traffic.domain import ScrubConfig
+from app.core.pii import ScrubConfig
 from app.modules.traffic.models import TrafficConfig
 from app.modules.traffic.schemas import ConfigOut
 
