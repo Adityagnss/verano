@@ -1,5 +1,5 @@
 """
-Dataset tables: input_files, datasets, dataset_versions, dataset_items.
+Dataset tables: input_files, datasets, dataset_versions, dataset_items, test_set_looks.
 
 An input file is the original upload (kept in Storage under `storage_key`) plus what was
 learned about it: its profile, the confirmed column mapping, the validation report and the
@@ -7,16 +7,20 @@ outcome of its import or text extraction. Parsed rows become dataset items.
 A dataset version is editable while `draft` and frozen once
 `approved`; `generation` holds the Eval Generator's settings, progress outcome and the
 embedding model behind its dedupe decisions, and `evaluator_set_version_id` the evaluator
-set frozen with it. Approval assigns every item its `split` (optimize / holdout), stratified by
-category and source. Each item records its `source` (golden / input_file / generated) and
-`review_status`, so golden answers are distinguishable and never overwritten by generation.
+set frozen with it. Approval assigns every item its `split` (optimize / validate / holdout, the last being the
+test set), stratified by category and source, and records how (`split_mode`: three splits, or two when the data
+is too small). Each item records its `source` (golden / input_file / generated) and
+`review_status`, so golden answers are distinguishable and never overwritten by generation. Approval also stores
+each item's `content_hash`, which is how a copy of an already-looked-at case is recognised.
+A test-set look is one comparison made on a dataset version's test split: the record that makes "how many times has
+this test set been used" answerable.
 """
 
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, ForeignKey, Index, String, Text
+from sqlalchemy import CHAR, BigInteger, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, CreatedAtMixin, IdMixin, str_enum
@@ -28,6 +32,7 @@ from app.modules.datasets.schemas import (
     ItemSource,
     ReviewStatus,
     Split,
+    SplitMode,
 )
 
 
@@ -77,6 +82,9 @@ class DatasetVersion(IdMixin, CreatedAtMixin, Base):
     task_spec_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("task_specs.id", ondelete="SET NULL"))
     holdout_ratio: Mapped[float | None]
     split_seed: Mapped[int | None]
+    validate_ratio: Mapped[float | None]
+    split_mode: Mapped[SplitMode | None] = mapped_column(str_enum(SplitMode, "split_mode"))
+    near_duplicates_moved: Mapped[int | None]
     generation: Mapped[dict[str, Any] | None]
     evaluator_set_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("evaluator_set_versions.id", ondelete="SET NULL")
@@ -93,6 +101,7 @@ class DatasetItem(IdMixin, CreatedAtMixin, Base):
         Index(None, "dataset_version_id", "split"),
         Index(None, "dataset_version_id", "category"),
         Index(None, "input_file_id"),
+        Index(None, "dataset_version_id", "content_hash"),
     )
 
     dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_versions.id", ondelete="CASCADE"))
@@ -104,8 +113,24 @@ class DatasetItem(IdMixin, CreatedAtMixin, Base):
     source: Mapped[ItemSource] = mapped_column(str_enum(ItemSource, "item_source"))
     review_status: Mapped[ReviewStatus] = mapped_column(str_enum(ReviewStatus, "review_status"))
     split: Mapped[Split | None] = mapped_column(str_enum(Split, "split"))
+    content_hash: Mapped[str | None] = mapped_column(CHAR(64))
     input_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("input_files.id", ondelete="SET NULL"))
     source_row: Mapped[int | None]
     context: Mapped[list[Any]]
     extra: Mapped[dict[str, Any]]
     position: Mapped[int]
+
+
+class TestSetLook(IdMixin, CreatedAtMixin, Base):
+    __tablename__ = "test_set_looks"
+    __table_args__ = (Index(None, "project_id", "id"), Index(None, "dataset_version_id"))
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_versions.id", ondelete="RESTRICT"))
+    experiment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("experiments.id", ondelete="SET NULL"), unique=True
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("optimization_sessions.id", ondelete="SET NULL"))
+    purpose: Mapped[str] = mapped_column(String(16))
+    uses_before: Mapped[int]
+    reused: Mapped[bool]

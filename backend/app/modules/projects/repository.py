@@ -25,6 +25,9 @@ class ProjectRepository:
     async def organization_id_of(self, project_id: uuid.UUID) -> uuid.UUID | None:
         return await self._session.scalar(select(Project.organization_id).where(Project.id == project_id))
 
+    async def min_effect(self, project_id: uuid.UUID) -> float | None:
+        return await self._session.scalar(select(Project.min_effect).where(Project.id == project_id))
+
     async def ids_in_organization(self, organization_id: uuid.UUID) -> list[uuid.UUID]:
         query = select(Project.id).where(Project.organization_id == organization_id)
         return list((await self._session.scalars(query)).all())

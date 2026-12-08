@@ -10,6 +10,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.core.pagination import Page, PageParams, to_page
 from app.core.permissions import Action, role_allows
@@ -21,6 +22,12 @@ from app.modules.projects.schemas import ProjectCreate, ProjectOut, ProjectRenam
 
 PROJECT_NOT_FOUND = "This project doesn't exist or you don't have access to it."
 DUPLICATE_NAME = "You already have a project with this name. Pick another name, or open the existing one."
+
+
+async def resolved_min_effect(session: AsyncSession, settings: Settings, project_id: uuid.UUID) -> float:
+    """The smallest gain worth proving for a project: its own setting, or the server's when it has none."""
+    own = await ProjectRepository(session).min_effect(project_id)
+    return settings.analysis_min_effect if own is None else own
 
 
 class ProjectService:
