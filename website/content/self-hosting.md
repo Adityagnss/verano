@@ -108,11 +108,17 @@ such as Docker Hub with its own. Your computer trusts that certificate; Docker's
 
 ## Secrets
 
-- `VERANO_MASTER_KEYS` encrypts provider API keys. Keep a backup: without it, stored keys
-  can't be decrypted. To rotate, prepend a new key (`new,old`) and restart: every listed
-  key can decrypt and keys saved from then on use the new one. Remove the old key only
-  after re-adding the provider keys saved under it (there is no bulk re-encryption yet).
+- `VERANO_MASTER_KEYS` encrypts provider API keys: one or more Fernet keys, comma-separated. The first key encrypts; every listed key can decrypt. Keep a backup: without it, stored keys can't be decrypted.
+- `VERANO_MASTER_KEYS_FILE` reads the same keys from a file instead (comma- or newline-separated), so a secret store can mount them, for example at `/run/secrets/verano_master_keys`. Set one of the two: Verano refuses to start with both.
 - `VERANO_JWT_SECRET` signs access tokens; changing it signs everyone out of the browser. Personal API tokens do not depend on it: they stay valid until they expire or are revoked (revoke them with `verano token revoke`, or by deleting the account's tokens in the database).
+
+### Rotate the master key
+
+1. Make a new key: `python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"`.
+2. Put it first: `VERANO_MASTER_KEYS=<new>,<old>`, or the new key on the first line of the keys file.
+3. Restart the API and the worker: `docker compose up -d backend worker`. Keys saved from now on use the new key; keys saved earlier still decrypt with the old one.
+4. Save each provider key again (on **Connect models**, or rotate a shared key in the workspace's keys) so it is stored under the new key. There is no bulk re-encryption yet.
+5. When every key has been saved again, remove the old key and restart once more. A key still stored under the old one then fails with "A stored key could not be decrypted with the configured master keys."
 
 ## Outbound connections
 
