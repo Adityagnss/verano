@@ -14,7 +14,9 @@ To add a row, copy the line of a similar route and pick a kind:
 A GET or DELETE row whose other path parameters are ids of workspace data also gets `child`, which maps each
 parameter to the kind of id the test takes from the other workspace (`experiment`, `dataset_version`,
 `evaluator_set_version`, `prompt`, `prompt_version`, `input_file`, `credential`, `item`). The test then calls the
-route through its own project with those ids. The parameter name `version_id` means a different thing in
+route through its own project with those ids. A name that is not in the path is sent as a query
+parameter (`against` on the compare routes, with `unknown`: an id that belongs to nobody, so the route cannot stop
+early on two equal ids). The parameter name `version_id` means a different thing in
 different paths, so every row says which. Streams (paths ending in `/events`) never get a child: a stream that
 leaked would never end. `body` replaces the empty JSON body that POST, PUT and PATCH rows are sent with.
 """
@@ -210,7 +212,7 @@ CASES: dict[str, Case] = {
         Kind.PROJECT, child={"experiment_id": "experiment"}
     ),
     "GET /api/v1/projects/{project_id}/experiments/{experiment_id}/compare": Case(
-        Kind.PROJECT, child={"experiment_id": "experiment"}
+        Kind.PROJECT, child={"experiment_id": "experiment", "against": "unknown"}
     ),
     "PUT /api/v1/projects/{project_id}/experiments/{experiment_id}/answers/{test_case_run_id}/label": Case(
         Kind.PROJECT
@@ -228,7 +230,7 @@ CASES: dict[str, Case] = {
         Kind.PROJECT, child={"experiment_id": "experiment"}
     ),
     "GET /api/v1/projects/{project_id}/experiments/{experiment_id}/replication": Case(
-        Kind.PROJECT, child={"experiment_id": "experiment"}
+        Kind.PROJECT, child={"experiment_id": "experiment", "against": "unknown"}
     ),
     "GET /api/v1/projects/{project_id}/experiments/{experiment_id}/export.csv": Case(
         Kind.PROJECT, child={"experiment_id": "experiment"}
