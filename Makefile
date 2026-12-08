@@ -20,8 +20,14 @@ LOCAL_OLLAMA := http://ollama:11434
 .DEFAULT_GOAL := help
 FRONTEND := cd frontend &&
 OPENAPI := frontend/src/lib/api/openapi.json
+# Backend tests run in parallel workers, each with its own Postgres and Valkey containers, then the few `timing`
+# tests run alone so the measurement isn't skewed. With VERANO_TEST_DATABASE_URL set (CI, which shards instead)
+# every worker would share one database, so it is one worker there. TEST_WORKERS=0 turns it off.
+TEST_WORKERS ?= $(if $(VERANO_TEST_DATABASE_URL),0,4)
+PYTEST_ALL = uv run pytest -q -n $(TEST_WORKERS) --dist loadfile -m "not timing" $(1) && \
+	{ uv run pytest -q -m timing $(1); status=$$?; [ $$status -eq 0 ] || [ $$status -eq 5 ]; }
 
-.PHONY: help env install builder base-images ci-lint ci-backend ci-frontend ci-images ci-offline up up-local down logs migrate migration test test-all test-sdk integrations lint fmt models bench api-compat api-client e2e ci hooks clean clean-all
+.PHONY: help env install builder base-images ci-lint ci-backend ci-frontend ci-images ci-isolation ci-offline up up-local down logs migrate migration test test-all test-sdk integrations lint fmt models bench api-compat api-client e2e ci hooks clean clean-all
 
 help: ## Show this list
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -63,8 +69,8 @@ migration: ## Create a migration from model changes: make migration name="add x"
 test: ## Run only the tests affected by your changes
 	$(BACKEND) uv run pytest --testmon -q
 
-test-all: ## Run the full test suite (phase checkpoints)
-	$(BACKEND) uv run pytest -q
+test-all: ## Run the full test suite (phase checkpoints), in TEST_WORKERS parallel workers
+	$(BACKEND) $(call PYTEST_ALL,)
 
 integrations: ## Check integrations/registry.yaml and regenerate the README block and integrations/README.md
 	cd backend && PYTHONPATH=. uv run python ../scripts/integrations.py check && PYTHONPATH=. uv run python ../scripts/integrations.py write
@@ -101,10 +107,10 @@ e2e: env base-images ## Browser tests (Chromium, WebKit, Firefox) against the st
 	@$(MAKE) --no-print-directory clean
 	$(FRONTEND) npx playwright test
 
-ci: ci-lint ci-backend ci-frontend ci-images ## The "CI green" gate: locked installs, lint, types, full tests (incl. migrations and the frontend's), builds, images (a running stack is moved onto the new images)
+ci: ci-lint ci-backend ci-frontend ci-images ci-isolation ## The "CI green" gate: locked installs, lint, types, full tests (incl. migrations and the frontend's), builds, images (a running stack is moved onto the new images), sandbox isolation
 
-# CI runs these four as parallel jobs (the backend one in shards), and `make ci` runs them one after another,
-# so what runs on GitHub and what runs here are the same commands.
+# CI runs these as parallel jobs (the backend one in shards; ci-isolation right after ci-images, in its job), and
+# `make ci` runs them one after another, so what runs on GitHub and what runs here are the same commands.
 ci-lint: ## Locked installs, lint, types, API compatibility, and the CLI and SDK tests
 	$(BACKEND) uv sync --frozen
 	$(CLI) uv sync --frozen
@@ -116,7 +122,7 @@ ci-lint: ## Locked installs, lint, types, API compatibility, and the CLI and SDK
 
 ci-backend: ## The backend tests; TESTS="tests/unit tests/integration/auth" runs a part (CI shards them)
 	$(BACKEND) uv sync --frozen
-	$(BACKEND) uv run pytest -q $(TESTS)
+	$(BACKEND) $(call PYTEST_ALL,$(TESTS))
 
 ci-frontend: ## The frontend's unit tests and production build
 	$(FRONTEND) npm ci --prefer-offline --no-audit --no-fund
@@ -127,6 +133,9 @@ ci-images: base-images ## Build the images (a running stack is moved onto them)
 	$(COMPOSE_BUILD) build
 	@if [ -n "$$($(COMPOSE) ps -q)" ]; then $(COMPOSE) up -d --wait --no-build; fi
 	@$(MAKE) --no-print-directory clean
+
+ci-isolation: env ## Prove the check sandbox reaches nothing (a throwaway stack from the built images; a running stack is untouched)
+	@python3 scripts/check_sandbox_isolation.py
 
 ci-offline: base-images ## Prove make ci needs no network: builder disconnected, uv and npm forced offline
 	@scripts/ci_offline.sh

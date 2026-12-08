@@ -3,19 +3,20 @@ Send hostile checks to the real sandbox container and print what happens (pendin
 
 Run with the stack's sandbox service up:
 
-    docker compose up -d --wait sandbox
+    docker compose up -d --wait sandbox-gate
     docker compose exec -T backend python - < scripts/verify_sandbox.py
 
 Every row except the first should say ok=False. The container's own walls (no internet, read-only filesystem, no
 capabilities, limits) are checked with `docker compose exec sandbox ...` and `docker inspect`; see
-docs/checkpoints/phase-8-9.md.
+docs/checkpoints/phase-8-9.md. That the sandbox reaches no other service is proven by
+`make ci-isolation` (scripts/check_sandbox_isolation.py).
 """
 
 import json
 import time
 import urllib.request
 
-URL = "http://sandbox:8099/run"
+URL = "http://sandbox-gate:8099/run"
 CASES = {
     "a good check": "def check(case):\n    return (1.0, 'fine')\n",
     "a check that never ends": "def check(case):\n    while True:\n        pass\n",

@@ -1,0 +1,39 @@
+# The sandbox gate: the only way into the check sandbox (docker-compose.yml, ROAD_TO_TRUST Step 0).
+#
+# - :8099 takes POST /run from the backend and the worker and passes it to the sandbox. Every other path or
+#   method gets 404, and a request from the sandbox's own subnet is dropped without an answer, so the sandbox
+#   cannot even call itself through the gate.
+# - :8098 answers the container's health check only, on the gate's own loopback.
+# - No admin endpoint, no logs of request bodies (they carry users' code and outputs).
+{
+	admin off
+}
+
+:8099 {
+	@from_sandbox remote_ip {$VERANO_SANDBOX_SUBNET}
+	handle @from_sandbox {
+		abort
+	}
+
+	@run {
+		method POST
+		path /run
+	}
+	handle @run {
+		reverse_proxy sandbox:8099
+	}
+
+	handle {
+		respond 404
+	}
+}
+
+:8098 {
+	bind 127.0.0.1
+	handle /gate-health {
+		respond "ok" 200
+	}
+	handle {
+		respond 404
+	}
+}

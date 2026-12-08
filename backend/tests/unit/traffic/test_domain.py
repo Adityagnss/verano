@@ -75,6 +75,7 @@ def test_a_pattern_that_could_run_forever_or_is_broken_is_refused(pattern: str) 
     assert pattern_problem(pattern) is not None
 
 
+@pytest.mark.timing
 def test_a_refused_pattern_in_a_stored_config_is_skipped_so_scrubbing_stays_fast() -> None:
     started = time.perf_counter()
     cleaned, _ = scrub_text("a" * 5_000 + "!", ScrubConfig(patterns=("(a+)+$",)))

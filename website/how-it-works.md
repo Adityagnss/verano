@@ -16,7 +16,7 @@ verano CLI, libraries, your app's spans ──▶ │                   ├─ V
 - **Providers through LiteLLM.** OpenAI, Anthropic, Gemini, Groq, xAI, Mistral, Together, OpenRouter and Ollama, plus a built-in mock provider for tests. Adding an OpenAI-compatible provider is one YAML entry ([guide](/guides/add-a-provider)).
 - **The command line uses only the public API.** It adds no second path to a model ([API reference](/reference/api/)).
 - **Your own app is called through a guarded client.** It refuses internal addresses unless the server owner allows the host ([guide](/guides/test-your-own-app)).
-- **Custom code checks run in a separate sandbox service.**
+- **Custom code checks run in a separate sandbox service that can reach nothing.** No internet, no database, no backend: a small gate passes check requests in and drops anything the sandbox sends out. Every change is tested for it.
 - **Runs survive trouble.** A run that loses its worker is picked up again, can be paused and resumed, and stops at its budget. Money is held before each call is sent, so calls running at once cannot pass the budget cap together.
 - **Keys are encrypted** with a master key you control (see [Self-hosting](/self-hosting/#secrets)).
 

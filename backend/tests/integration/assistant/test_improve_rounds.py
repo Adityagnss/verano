@@ -3,9 +3,12 @@ Integration tests for multi-round Improve (S9.5, ADR 0036) on the mock provider,
 the prompt (`tests/mock_behaviors.py`): a proven round winner starts the next round, an unproven one ends the session
 as "not proven", the last winner is compared with the very first prompt, drafts that could not be tested are stored
 with the reason, the quick check tests a small fixed sample and drops the weak, and the sizing says how many cases a
-goal needs.
+goal needs. The held-back split is pinned: the product draws a fresh seed and orders cases by their random ids, and
+an unlucky split once left round one unproven (CI, 2026-12-08). Here cases are keyed by position and split with one
+seed, so every run holds back the same cases. A settable seed in the product is ROAD_TO_TRUST Phase 11.
 """
 
+import dataclasses
 from typing import Any
 
 import httpx
@@ -13,6 +16,9 @@ import pytest
 
 from app.core.container import Container
 from app.core.jobs import InlineJobQueue
+from app.modules.datasets import service as dataset_service
+from app.modules.datasets.domain import SplitCandidate, assign_splits
+from app.modules.datasets.schemas import Split
 from tests.helpers import Session, approved_project_with_cases
 
 pytestmark = [pytest.mark.integration]
@@ -46,9 +52,19 @@ async def improve(
     return result
 
 
+SPLIT_SEED = 7
+
+
 @pytest.fixture(autouse=True)
 def enough_holdout(container: Container, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(container.settings, "dataset_min_holdout", 10)
+    monkeypatch.setattr(dataset_service, "assign_splits", pinned_splits)
+
+
+def pinned_splits(items: list[SplitCandidate], holdout_ratio: float, seed: int) -> dict[Any, Split]:
+    by_position = [dataclasses.replace(item, id=f"{index:05d}") for index, item in enumerate(items)]
+    splits = assign_splits(by_position, holdout_ratio, SPLIT_SEED)
+    return {item.id: splits[f"{index:05d}"] for index, item in enumerate(items)}
 
 
 async def test_two_proven_rounds_build_a_tree_and_the_final_winner_beats_the_first_prompt(

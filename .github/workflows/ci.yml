@@ -1,6 +1,6 @@
 # CI runs the same `make` targets as `make ci`, split into parallel jobs so the whole thing takes about 4 minutes
-# instead of 15: lint and the small test suites, the backend tests in five shards, the frontend, and the images.
-# `make ci` runs the same four targets one after another locally (ENGINEERING_STANDARDS 6, 8), so the two can't
+# instead of 15: lint and the small test suites, the backend tests in five shards, the frontend, and the images
+# followed by the sandbox isolation check. `make ci` runs the same five targets one after another locally (ENGINEERING_STANDARDS 6, 8), so the two can't
 # drift. This file only provides the machine: toolchains, caches, and Postgres + Valkey as service containers,
 # which the test suite finds through VERANO_TEST_DATABASE_URL / VERANO_TEST_VALKEY_URL.
 # The last job, `ci`, passes only when every other job did.
@@ -106,7 +106,7 @@ jobs:
       - run: make ci-frontend
 
   images:
-    name: build the images
+    name: build the images, prove the sandbox is isolated
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -117,6 +117,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: make ci-images
+      - run: make ci-isolation
 
   ci:
     name: ci

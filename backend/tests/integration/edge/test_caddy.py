@@ -95,6 +95,7 @@ def test_a_spoofed_forwarded_for_is_replaced_with_the_address_caddy_saw(edge: Ed
     assert "6.6.6.6" not in spoofed
 
 
+@pytest.mark.timing
 def test_server_sent_events_reach_the_client_immediately_through_caddy(edge: Edge) -> None:
     started = time.perf_counter()
     arrivals: list[float] = []
