@@ -8,9 +8,12 @@ share one definition of a valid row (`domain.evaluate_row`) and of a duplicate, 
 import writes exactly the rows the report promised. The import replaces this file's items
 in the project's draft dataset inside one transaction: if the worker dies halfway, nothing
 is half-written, and running the job again gives the same result. Any failure leaves the
-file `failed` with a message that says what to do.
+file `failed` with a message that says what to do. Every pass that writes test cases from a file can first remove
+emails, phone numbers and card numbers from them (`scrub_pii`, or the server setting when it is not given); the
+uploaded original and its preview rows are left as they were.
 """
 
+import dataclasses
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -23,6 +26,7 @@ from app.core.container import Container
 from app.core.errors import AppError, NotFound, ValidationFailed
 from app.core.files import Deadline, zip_limits
 from app.core.ids import uuid7
+from app.core.pii import ScrubConfig, scrub_text, scrub_value
 from app.core.progress import ProgressEvent, ProgressHub, ProgressStatus
 from app.core.registry import load_plugins
 from app.core.storage import Storage
@@ -71,6 +75,7 @@ NO_MAPPING = "This file has no confirmed column mapping yet."
 ROW_LEFT_OUT = "Row {row} was left out: {names} is empty in it."
 NO_ROWS = "This file has no rows with anything in them, so no test case was made. Row 1 should hold the column names."
 PROFILE_SAMPLE_ROWS = 5
+SCRUB = ScrubConfig()
 WARNING_SAMPLE_ROWS = 200
 SOURCE_FOR_KIND = {InputFileKind.GOLDEN_SET: ItemSource.GOLDEN, InputFileKind.RAW_INPUTS: ItemSource.INPUT_FILE}
 REVIEW_FOR_KIND = {InputFileKind.GOLDEN_SET: ReviewStatus.TRUSTED, InputFileKind.RAW_INPUTS: ReviewStatus.TRUSTED}
@@ -115,7 +120,18 @@ class FileProcessor:
         except AppError as exc:
             await self.fail(file_id, stage, exc.message)
 
-    async def attach(self, file_id: uuid.UUID) -> None:
+    def _scrubbed(self, draft: ItemDraft, requested: bool | None) -> ItemDraft:
+        enabled = self._settings.dataset_import_scrub_pii if requested is None else requested
+        if not enabled:
+            return draft
+        return dataclasses.replace(
+            draft,
+            inputs=scrub_value(draft.inputs, SCRUB)[0],
+            expected_output=None if draft.expected_output is None else scrub_text(draft.expected_output, SCRUB)[0],
+            rubric=None if draft.rubric is None else [scrub_text(line, SCRUB)[0] for line in draft.rubric],
+        )
+
+    async def attach(self, file_id: uuid.UUID, *, scrub_pii: bool | None = None) -> None:
         """An input file is one test case: its text (a table summary for table files) is the
         item's `attachment`, replacing any earlier import of this file."""
         row = await self._stage(file_id, InputFileStatus.IMPORTING, "import")
@@ -132,7 +148,7 @@ class FileProcessor:
             source_row=1,
         )
         position = await self._repo.next_position(version.id)
-        await self._repo.insert_items([self._item_values(row, version.id, item, position)])
+        await self._repo.insert_items([self._item_values(row, version.id, self._scrubbed(item, scrub_pii), position)])
         values = {
             "status": InputFileStatus.IMPORTED,
             "imported_rows": 1,
@@ -143,7 +159,7 @@ class FileProcessor:
             values["profile"] = profile.model_dump(mode="json")
         await self._finish(row, values, self._done("import", 1, 1))
 
-    async def attach_rows(self, file_id: uuid.UUID) -> None:
+    async def attach_rows(self, file_id: uuid.UUID, *, scrub_pii: bool | None = None) -> None:
         """A table of inputs where every row is its own test case: the row's message (or all its filled columns)
         is the item's `attachment`. A blank row is skipped; the file's earlier import is replaced in one go."""
         row = await self._stage(file_id, InputFileStatus.IMPORTING, "import")
@@ -207,7 +223,10 @@ class FileProcessor:
         await self._repo.delete_file_items(version.id, row.id)
         first = await self._repo.next_position(version.id)
         await self._repo.insert_items(
-            [self._item_values(row, version.id, draft, first + index) for index, draft in enumerate(drafts)]
+            [
+                self._item_values(row, version.id, self._scrubbed(draft, scrub_pii), first + index)
+                for index, draft in enumerate(drafts)
+            ]
         )
         profile = FileProfile(
             format=row.format,
@@ -281,7 +300,7 @@ class FileProcessor:
         values = {"status": InputFileStatus.VALIDATED, "validation_report": built.model_dump()}
         await self._finish(row, values, self._done("validate", built.total_rows, row.row_count))
 
-    async def import_rows(self, file_id: uuid.UUID) -> None:
+    async def import_rows(self, file_id: uuid.UUID, *, scrub_pii: bool | None = None) -> None:
         """A golden set holds expected outputs only: each entry is written onto the input
         file it pairs with (DEVELOPMENT.md 2.2), replacing any earlier import of this file."""
         row = await self._stage(file_id, InputFileStatus.IMPORTING, "import")
@@ -294,7 +313,8 @@ class FileProcessor:
             async for entry in self._valid_items(row, stream, report, self._ticker(row, "import")):
                 pairing.add(entry)
         pairs, unpaired = pairing.finish()
-        for entry, at in pairs:
+        for found, at in pairs:
+            entry = self._scrubbed(found, scrub_pii)
             extra = {**targets[at].extra, "golden_file_id": str(row.id), "golden_row": entry.source_row}
             await self._repo.update_items(
                 version.id, self._answer_values(entry) | {"extra": extra}, ids=[targets[at].id]

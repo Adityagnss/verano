@@ -2247,6 +2247,18 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/UploadPurpose"
+          },
+          "scrub_pii": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.",
+            "title": "Scrub Pii"
           }
         },
         "required": ["file", "purpose"],
@@ -7071,6 +7083,25 @@
           "more_problems"
         ],
         "title": "ImportReport",
+        "type": "object"
+      },
+      "ImportRequest": {
+        "description": "Options for writing a validated golden set into the test cases.",
+        "properties": {
+          "scrub_pii": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.",
+            "title": "Scrub Pii"
+          }
+        },
+        "title": "ImportRequest",
         "type": "object"
       },
       "ImproveRequest": {
@@ -15101,6 +15132,18 @@
             ],
             "title": "Expected Output"
           },
+          "scrub_pii": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.",
+            "title": "Scrub Pii"
+          },
           "variables": {
             "additionalProperties": {
               "type": "string"
@@ -22703,6 +22746,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

@@ -4060,6 +4060,11 @@ export interface components {
             /** File */
             file: string;
             purpose: components["schemas"]["UploadPurpose"];
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
         };
         /** BulkApprove */
         BulkApprove: {
@@ -5840,6 +5845,17 @@ export interface components {
             scrubbed: number;
             /** Truncated */
             truncated: number;
+        };
+        /**
+         * ImportRequest
+         * @description Options for writing a validated golden set into the test cases.
+         */
+        ImportRequest: {
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
         };
         /** ImproveRequest */
         ImproveRequest: {
@@ -8949,6 +8965,11 @@ export interface components {
             category?: string | null;
             /** Expected Output */
             expected_output?: string | null;
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
             /** Variables */
             variables: {
                 [key: string]: string;
@@ -13177,7 +13198,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
