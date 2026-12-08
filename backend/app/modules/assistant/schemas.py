@@ -1,8 +1,9 @@
 """
 Assistant schemas: optimization session and candidate outcomes, the session's stage
 (analyzing failures → testing candidates on the optimize split → confirming the best on
-the holdout split → done), what the Improve screen shows, and the JSON the improvement
-model must return for failure groups and candidate prompts.
+the validate split → the final check on the test set (holdout split) → done), what the
+Improve screen shows, and the JSON the improvement model must return for failure groups
+and candidate prompts.
 """
 
 import uuid
@@ -13,7 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.evaluation.schemas import ComparisonOut, JudgeChoice
+from app.modules.evaluation.schemas import ComparisonOut, JudgeChoice, VerdictEvidence
 
 
 class OptimizationStatus(StrEnum):
@@ -34,6 +35,7 @@ class SessionStage(StrEnum):
     TESTING = "testing"
     QUICK = "quick"
     CONFIRMING = "confirming"
+    FINAL_TEST = "final_test"
     DONE = "done"
     FAILED = "failed"
     STOPPED = "stopped"
@@ -48,6 +50,8 @@ class Reason(StrEnum):
     TOO_FEW_CASES = "too_few_cases"
     DIFFERENT_JUDGE = "different_judge"
     UNJUDGED = "unjudged"
+    SELECTED = "selected"
+    NOT_SELECTED = "not_selected"
 
 
 class VerdictOut(BaseModel):
@@ -57,6 +61,7 @@ class VerdictOut(BaseModel):
     message: str
     minimum_cases: int
     comparison: ComparisonOut | None
+    evidence: VerdictEvidence | None = None
 
 
 class ImproveRequest(BaseModel):
@@ -73,6 +78,7 @@ class ImproveRequest(BaseModel):
     budget_cap: Decimal | None = Field(default=None, gt=0)
     # the quality gain worth detecting (0.1 = 10 points); sizes the quick check and the held-back test
     target_effect: float | None = Field(default=None, gt=0, le=1)
+    reuse_test_set: bool = False
 
 
 class ReadinessOut(BaseModel):
@@ -140,6 +146,13 @@ class SizingOut(BaseModel):
     message: str
 
 
+class TestSetUseOut(BaseModel):
+    dataset_version_id: uuid.UUID
+    uses_before: int
+    reused: bool
+    warning: str | None = None
+
+
 class ImprovementOut(BaseModel):
     id: uuid.UUID
     status: OptimizationStatus
@@ -157,6 +170,7 @@ class ImprovementOut(BaseModel):
     started_experiment_id: uuid.UUID | None = None
     # the prompt label Accept moved to the accepted version, when the prompt is set to move one
     moved_label: str | None = None
+    test_set: TestSetUseOut | None = None
     focus: str = "quality"
     round_limit: int = 1
     current_round: int = 1

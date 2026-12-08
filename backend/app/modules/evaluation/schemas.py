@@ -42,6 +42,38 @@ class AnalysisPlan(BaseModel):
     planned_cases: int
 
 
+class VerdictLabel(StrEnum):
+    PROVEN_BETTER = "proven_better"
+    BETTER_REUSED = "better_on_reused_test_set"
+    BETTER_SMALL = "better_but_small"
+    NO_CLEAR_DIFFERENCE = "no_clear_difference"
+    WORSE = "worse"
+    NOT_ENOUGH_DATA = "not_enough_data"
+
+
+class VerdictEvidence(BaseModel):
+    """The verdict on one comparison with every number behind it, so the label can be checked."""
+
+    label: VerdictLabel
+    difference: float | None
+    low: float | None
+    high: float | None
+    level: float
+    cases: int
+    planned_cases: int
+    more_cases_needed: int | None
+    effect_size_dz: float | None
+    pass_rate_difference: float | None
+    mcnemar_p: float | None
+    achieved_power: float | None
+    min_effect: float
+    test_set_uses_before: int
+    reused: bool
+    lower_trust: bool
+    comparisons: int
+    plan: AnalysisPlan
+
+
 MAX_CRITERIA_CHARS = 4000
 MAX_STEPS = 10
 MAX_STEP_CHARS = 1000
@@ -260,6 +292,7 @@ class VersionModelComparison(BaseModel):
     model_profile_id: uuid.UUID
     model: str
     comparison: "ComparisonOut"
+    evidence: VerdictEvidence | None = None
     fixed: list[uuid.UUID]  # test cases that pass now and failed before
     broken: list[uuid.UUID]  # test cases that failed now and passed before
 

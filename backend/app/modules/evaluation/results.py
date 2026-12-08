@@ -86,11 +86,11 @@ class ResultsService:
         jobs: JobQueue,
         evaluators: EvaluatorSetService,
         registry: RegistryService,
-        compare_min_cases: int = MIN_CASES,
+        min_cases: int = MIN_CASES,
         settings: Settings | None = None,
     ) -> None:
         self._session = session
-        self._compare_min = compare_min_cases
+        self._compare_min = min_cases
         self._settings = settings or get_settings()
         self._labels = LabelService(session, self._settings)
         self._engine = EngineRepository(session)

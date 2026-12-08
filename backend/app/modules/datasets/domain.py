@@ -16,10 +16,13 @@ those entries with input files, and building the validation report.
   repeats get a suffix, a stray byte-order mark is dropped.
 - `ReportBuilder` counts issues with their row numbers (the file's own numbering: the
   spreadsheet row, the JSONL line, the JSON item), listing at most N rows per issue.
+- `case_content_hash` is the stable fingerprint of one case's content (inputs, expected output, rubric, context): it
+  is how a test set that copies looked-at cases is recognised, and how bundles identify cases.
 - `TableSummary` is what a model sees of a table file (see `processing.attach`).
 No I/O.
 """
 
+import hashlib
 import json
 import math
 import random
@@ -268,6 +271,14 @@ class Pairing:
             self._pairs.append((entry, at))
         self._unpaired += [entry.source_row for entry in self._pending[len(free) :]]
         return self._pairs, sorted(self._unpaired)
+
+
+def case_content_hash(
+    inputs: dict[str, Any], expected_output: str | None, rubric: list[Any] | None, context: list[Any] | None
+) -> str:
+    content = {"inputs": inputs, "expected_output": expected_output, "rubric": rubric, "context": context}
+    text = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def clean_header(cells: list[Any]) -> list[str]:

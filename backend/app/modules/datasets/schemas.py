@@ -10,6 +10,9 @@ A file is a golden set when its mapping includes an expected output or a rubric;
 otherwise its rows are raw inputs whose answers will be drafted (DEVELOPMENT.md 2.2).
 The review schemas (items, filters, bulk approval, the version summary) serve the Review &
 Approve step (DEVELOPMENT.md 2.4).
+On approval cases go into three splits (optimize, validate, and holdout, which the screens call the test set), or two
+when there is too little data for three (`SplitMode`). Every look at a test set is recorded (`TestSetLookOut`), so a
+test set that has been used before is never presented as fresh.
 """
 
 import uuid
@@ -77,7 +80,36 @@ class ReviewStatus(StrEnum):
 
 class Split(StrEnum):
     OPTIMIZE = "optimize"
+    VALIDATE = "validate"
     HOLDOUT = "holdout"
+
+
+class SplitMode(StrEnum):
+    THREE = "three"
+    TWO = "two"
+
+
+class LookPurpose(StrEnum):
+    IMPROVE = "improve"
+    COMPARE = "compare"
+
+
+class ApproveRequest(BaseModel):
+    split_seed: int | None = Field(default=None, ge=0, lt=2**31)
+
+
+class TestSetLookOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    created_at: datetime
+    project_id: uuid.UUID
+    dataset_version_id: uuid.UUID
+    experiment_id: uuid.UUID | None
+    session_id: uuid.UUID | None
+    purpose: LookPurpose
+    uses_before: int
+    reused: bool
 
 
 class FileProfile(BaseModel):
@@ -252,6 +284,9 @@ class DatasetVersionOut(BaseModel):
     generation: dict[str, Any] | None
     holdout_ratio: float | None
     split_seed: int | None
+    validate_ratio: float | None = None
+    split_mode: SplitMode | None = None
+    near_duplicates_moved: int | None = None
     approved_at: datetime | None
     item_count: int
     by_source: dict[str, GroupCount]
