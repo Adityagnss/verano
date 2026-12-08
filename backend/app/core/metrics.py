@@ -4,12 +4,15 @@ Verano's own metrics in Prometheus text format.
 Samples from the API and every worker process are added up in Valkey (counters and histogram buckets as
 hash fields), so one scrape of the API's `/metrics` shows the whole install. Valkey losing them is a counter
 reset to Prometheus. Recording never fails a request or a call: a Valkey error is logged at debug and dropped.
-Queue depth is read at scrape time with LLEN on each Celery queue name (the kombu Redis transport keeps a
-queue without priorities in a list named after it). The breaker gauge counts live flags, one per process whose
-circuit is open, each expiring after `breaker_open_seconds`.
+Queue depth is read at scrape time with LLEN on each Celery queue name (the queues Celery is configured with,
+plus any a job names; the kombu Redis transport keeps a queue without priorities in a list named after it).
+The breaker gauge counts live flags, one per process whose circuit is open, each expiring after
+`breaker_open_seconds`.
 `METRICS` is the one table of metric names, kinds, help texts and labels; `sample` checks every emitted sample
 against it. `families` and `render` are pure: a `Snapshot` in, Prometheus text out. `MetricsMiddleware` times
 every API request by route template and status class; `metrics_router` serves the page without sign-in.
+FastAPI keeps the full template of a route in an included router (prefix and all) in the scope's `fastapi` entry,
+while `scope["route"]` holds only the router-relative path; `route_template` reads the full one (a test pins it).
 """
 
 import json
@@ -37,6 +40,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import Settings
 from app.core.jobs import JOBS
+from app.workers.celery_app import celery_app
 
 log = logging.getLogger(__name__)
 
@@ -139,6 +143,8 @@ FLAG_PREFIX = "verano:metrics:g"
 FIRST_KEY = "verano:metrics:first:{key}"
 SEP = "\x1f"
 UNMATCHED_ROUTE = "unmatched"
+FASTAPI_SCOPE_KEY = "fastapi"
+EFFECTIVE_ROUTE_KEY = "effective_route_context"
 
 TOTAL_SUFFIX = "_total"
 SUM_FIELD = "sum"
@@ -361,11 +367,16 @@ def metrics_router(settings: Settings) -> APIRouter:
 
     @router.get(settings.metrics_path, include_in_schema=False)
     async def metrics(request: Request) -> Response:
-        queues = sorted({spec.queue for _, spec in JOBS.items()})
+        queues = sorted({spec.queue for _, spec in JOBS.items()} | set(celery_app.conf.task_queues))
         snapshot = await read_snapshot(request.app.state.container.valkey, queues)
         return Response(render(snapshot, settings.metrics_latency_buckets_s), media_type=CONTENT_TYPE_LATEST)
 
     return router
+
+
+def route_template(scope: Scope) -> str:
+    effective = scope.get(FASTAPI_SCOPE_KEY, {}).get(EFFECTIVE_ROUTE_KEY)
+    return str(getattr(effective or scope.get("route"), "path", UNMATCHED_ROUTE))
 
 
 class MetricsMiddleware:
@@ -390,6 +401,7 @@ class MetricsMiddleware:
             await self.app(scope, receive, capture)
         finally:
             seconds = time.perf_counter() - started
-            route = getattr(scope.get("route"), "path", UNMATCHED_ROUTE)
-            recorded = sample(HTTP_DURATION, seconds, method=scope["method"], route=route, status=f"{status // 100}xx")
+            recorded = sample(
+                HTTP_DURATION, seconds, method=scope["method"], route=route_template(scope), status=f"{status // 100}xx"
+            )
             await scope["app"].state.container.metrics.emit(recorded)

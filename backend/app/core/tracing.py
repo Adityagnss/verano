@@ -19,7 +19,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import __version__
 from app.core.config import Settings
-from app.core.metrics import UNMATCHED_ROUTE
+from app.core.metrics import route_template
 
 TRACER_NAME = "verano"
 
@@ -63,7 +63,7 @@ class TracingMiddleware:
             try:
                 await self.app(scope, receive, capture)
             finally:
-                route = getattr(scope.get("route"), "path", UNMATCHED_ROUTE)
+                route = route_template(scope)
                 span.update_name(f"{scope['method']} {route}")
                 span.set_attribute("http.request.method", scope["method"])
                 span.set_attribute("http.route", route)

@@ -13,12 +13,13 @@ import asyncio
 from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
-from celery.signals import worker_process_init
+from celery.signals import worker_process_init, worker_process_shutdown
 
 from app.core.config import get_settings
 from app.core.container import Container
 from app.core.jobs import JOBS, JobSpec, load_all_jobs
 from app.core.logging import configure_logging
+from app.core.tracing import configure_tracing, shutdown_tracing
 from app.modules.gateway.service import configure_llm_runtime
 from app.workers.celery_app import celery_app
 from app.workers.queue import CeleryJobQueue
@@ -34,6 +35,12 @@ load_all_jobs()
 def _configure_process(**_: Any) -> None:
     configure_logging(settings)
     configure_llm_runtime(settings)
+    configure_tracing(settings)
+
+
+@worker_process_shutdown.connect
+def _shutdown_process(**_: Any) -> None:
+    shutdown_tracing()
 
 
 async def _call(function: Any, kwargs: dict[str, Any]) -> None:
