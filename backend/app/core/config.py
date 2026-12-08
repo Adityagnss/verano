@@ -108,8 +108,9 @@ class Settings(BaseSettings):
     sse_keepalive_s: float = 15.0
     dataset_default_category: str = "happy_path"
     dataset_default_name: str = "Test cases"
-    dataset_holdout_ratio: float = 0.3
-    dataset_min_holdout: int = 15
+    dataset_holdout_ratio: float = 0.2
+    dataset_validate_ratio: float = 0.2
+    dataset_two_split_holdout_ratio: float = 0.3
     generator_default_size: int = 50
     generator_confirm_cost: Decimal = Decimal("0.25")
     generator_batch_size: int = 10
@@ -144,7 +145,6 @@ class Settings(BaseSettings):
     label_min_for_agreement: int = 20
     agreement_min_raw: float = 0.8
     agreement_min_kappa: float = 0.6
-    compare_min_cases: int = 10
     # Early stopping (ADR 0042): never decide below these, at this confidence
     stopping_min_runs: int = 2
     stopping_min_cases: int = 20
@@ -245,6 +245,15 @@ class Settings(BaseSettings):
     security_max_per_category: int = 36
     improve_rounds: int = 3
     improve_max_rounds: int = 6
+    analysis_metric: str = "quality"
+    analysis_aggregation: str = "mean_paired_difference"
+    analysis_min_effect: float = 0.03
+    analysis_alpha: float = 0.05
+    analysis_power: float = 0.8
+    analysis_assumed_spread: float = 0.25
+    analysis_min_cases: int = 10
+    test_set_reuse_warning_after: int = 3
+    verdict_acceptable_labels: list[str] = ["proven_better"]
     improve_population: int = 4
     improve_quick_check: bool = True
     improve_survivors: int = 2

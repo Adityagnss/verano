@@ -18,6 +18,7 @@ from app.core.jobs import InlineJobQueue
 from app.modules.assistant.models import OptimizationSession, PromptCandidate
 from app.modules.assistant.pipeline import ImprovementPipeline
 from app.modules.assistant.schemas import CandidateOutcome
+from app.modules.evaluation.plan import minimum_test_cases
 from app.modules.gateway.models import LLMCall
 from tests.helpers import Session, approved_project, approved_project_with_cases
 
@@ -64,9 +65,10 @@ async def test_improve_uses_only_optimize_failures_and_reports_honestly(
     assert [v["id"] for v in listed] == [before["id"]]  # candidates are not saved versions
     proof = confirmed[0]["verdict"]
     assert proof["reason"] == "too_few_cases"
-    assert proof["minimum_cases"] == 15
+    minimum = minimum_test_cases(container.settings, container.settings.analysis_min_effect)
+    assert proof["minimum_cases"] == minimum
     assert proof["message"] == result["message"]
-    assert proof["comparison"]["cases"] < 15
+    assert proof["comparison"]["cases"] < minimum
 
     after = (await client.get(f"{base}/prompts", headers=session.headers)).json()["items"][0]["latest_version"]
     assert after["id"] == before["id"]
@@ -108,7 +110,7 @@ async def test_enough_holdout_cases_and_no_real_gain_is_not_proven_with_the_numb
     container: Container,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(container.settings, "dataset_min_holdout", 10)
+    monkeypatch.setattr(container.settings, "analysis_assumed_spread", 0.01)
     base = f"/api/v1/projects/{session.project_id}"
     models = await approved_project_with_cases(client, session, jobs, count=40)
     body = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}

@@ -4,15 +4,17 @@ The search half of Improve (ADR 0036): pure functions, no I/O.
 - `fronts` sorts candidates into Pareto fronts by non-domination on quality (higher is better), cost and prompt
   length (lower is better). Front 0 is every candidate no other candidate beats on all three at once.
 - `pick_winner` takes front 0 and chooses the highest quality there (ties: cheaper, then shorter, then id).
-- `cases_needed` is the number of cases needed to see a difference of a given size with a given spread, for the
-  normal-approximation paired test (80% power, 5% two-sided by default).
-- `quick_sample_size` turns that into the small sample used by the quick check.
+- `quick_sample_size` turns `cases_needed` (evaluation/plan.py, the normal-approximation paired test) into the small
+  sample used by the quick check.
 - `round_label` says in plain words what a finished round proved.
 """
 
-import math
 from dataclasses import dataclass
-from statistics import NormalDist, pstdev
+from statistics import pstdev
+
+from app.modules.evaluation.plan import cases_needed
+
+QUICK_EFFECT_FACTOR = 2.5
 
 
 @dataclass(frozen=True)
@@ -50,26 +52,17 @@ def pick_winner(points: list[Point]) -> str | None:
     return chosen.key
 
 
-def cases_needed(effect: float, spread: float, alpha: float = 0.05, power: float = 0.8) -> int:
-    """Paired-difference sample size: n = ((z(1-alpha/2) + z(power)) * spread / effect) ** 2, rounded up.
-    `effect` is the quality difference worth detecting; `spread` is the standard deviation of the per-case
-    difference (the per-case quality spread is a safe stand-in)."""
-    if effect <= 0:
-        raise ValueError("The difference to detect must be above zero.")
-    normal = NormalDist()
-    z = normal.inv_cdf(1 - alpha / 2) + normal.inv_cdf(power)
-    return max(2, math.ceil((z * max(spread, 1e-6) / effect) ** 2))
-
-
 def spread_of(qualities: list[float]) -> float:
     """Spread of per-case quality, floored so an all-equal sample does not ask for 2 cases."""
     return max(pstdev(qualities), 0.05) if len(qualities) > 1 else 0.25
 
 
-def quick_sample_size(available: int, effect: float, spread: float, low: int, high: int) -> int:
+def quick_sample_size(
+    available: int, effect: float, spread: float, low: int, high: int, alpha: float, power: float
+) -> int:
     """The quick check looks for a big difference only (two and a half times the target), so a small sample is
     enough to drop the clearly weak candidates; the full test and the held-back test decide the rest."""
-    wanted = cases_needed(effect * 2.5, spread)
+    wanted = cases_needed(effect * QUICK_EFFECT_FACTOR, spread, alpha, power)
     return min(available, max(low, min(high, wanted)))
 
 

@@ -1,13 +1,13 @@
 """
-Evaluation schemas: evaluation-run lifecycle and trigger, and the versioned evaluator set
-(its evaluators, thresholds, weights and editable judge rubrics).
+Evaluation schemas: evaluation-run lifecycle and trigger, the versioned evaluator set (its evaluators, thresholds,
+weights and editable judge rubrics), and the analysis plan every experiment stores before it runs.
 """
 
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +24,22 @@ class EvaluationRunStatus(StrEnum):
 class EvaluationTrigger(StrEnum):
     INITIAL = "initial"
     RESCORE = "rescore"
+
+
+class AnalysisPlan(BaseModel):
+    """What an experiment will measure and how it will be judged, written down before any answer is scored."""
+
+    model_config = ConfigDict(frozen=True)
+
+    version: Literal[1] = 1
+    metric: str
+    aggregation: str
+    min_effect: float
+    alpha: float
+    power: float
+    spread: float
+    spread_source: Literal["assumed", "measured"]
+    planned_cases: int
 
 
 MAX_CRITERIA_CHARS = 4000

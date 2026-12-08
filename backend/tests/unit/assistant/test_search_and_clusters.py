@@ -14,7 +14,6 @@ from app.modules.assistant.clustering import OnlineClusterer
 from app.modules.assistant.failures import MAX_FAILURES, analyse
 from app.modules.assistant.search import (
     Point,
-    cases_needed,
     dominates,
     fronts,
     pick_winner,
@@ -22,9 +21,13 @@ from app.modules.assistant.search import (
     round_label,
     spread_of,
 )
+from app.modules.evaluation.plan import cases_needed
 from app.modules.generator.plugins.embedders import LexicalEmbedder
 
 pytestmark = pytest.mark.unit
+
+ALPHA = 0.05
+POWER = 0.8
 
 
 def test_pareto_fronts_and_winner() -> None:
@@ -41,14 +44,14 @@ def test_pareto_fronts_and_winner() -> None:
 
 
 def test_sizing_and_labels() -> None:
-    assert cases_needed(0.1, 0.25) == 50
-    assert cases_needed(0.2, 0.25) < cases_needed(0.1, 0.25)
+    assert cases_needed(0.1, 0.25, ALPHA, POWER) == 50
+    assert cases_needed(0.2, 0.25, ALPHA, POWER) < cases_needed(0.1, 0.25, ALPHA, POWER)
     with pytest.raises(ValueError, match="above zero"):
-        cases_needed(0, 0.2)
+        cases_needed(0, 0.2, ALPHA, POWER)
     assert spread_of([0.5, 0.5]) == 0.05 and spread_of([1.0]) == 0.25
-    assert quick_sample_size(100, 0.1, 0.25, low=8, high=20) == 8
-    assert quick_sample_size(5, 0.1, 0.25, low=8, high=20) == 5
-    assert quick_sample_size(100, 0.01, 0.25, low=8, high=20) == 20
+    assert quick_sample_size(100, 0.1, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 8
+    assert quick_sample_size(5, 0.1, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 5
+    assert quick_sample_size(100, 0.01, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 20
     assert round_label(True, 30, 20) == "Proven on held-back cases"
     assert "only 5 held-back cases" in round_label(False, 5, 20)
     assert round_label(False, 30, 20) == "Not proven"

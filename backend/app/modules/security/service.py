@@ -8,6 +8,7 @@ ones into a separate dataset version (kind "security"), so attacks never mix int
 a run is an ordinary experiment on that version and everything else (results, Improve, comparisons) works unchanged.
 """
 
+import math
 import uuid
 from decimal import Decimal
 
@@ -26,6 +27,7 @@ from app.modules.engine.models import Experiment
 from app.modules.engine.repository import EngineRepository
 from app.modules.engine.schemas import ExperimentCreate, ExperimentOrigin, ExperimentOut, ExperimentStatus
 from app.modules.engine.service import ExperimentService
+from app.modules.evaluation.plan import minimum_test_cases
 from app.modules.evaluation.plugins.rules_extra import pii_kinds
 from app.modules.evaluation.results import ResultsService
 from app.modules.evaluation.schemas import EvaluatorConfigIn
@@ -487,7 +489,8 @@ class SecurityService:
         message = pack.message
         approved = sum(c.approved for c in counts)
         if pack.status == PackStatus.DRAFT.value and approved > 0:
-            needed = round(self._settings.dataset_min_holdout / max(self._settings.dataset_holdout_ratio, 0.01))
+            minimum = minimum_test_cases(self._settings, self._settings.analysis_min_effect)
+            needed = math.ceil(minimum / self._settings.dataset_two_split_holdout_ratio)
             if approved < needed:
                 message = f"{message or ''} {SMALL.format(count=approved, minimum=needed)}".strip()
         return PackOut(

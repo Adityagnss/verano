@@ -41,6 +41,7 @@ from app.modules.datasets.schemas import (
     ItemUpdate,
     ReviewStatus,
 )
+from app.modules.evaluation.plan import minimum_test_cases
 
 VERSION_NOT_FOUND = "This dataset version doesn't exist in this project."
 NO_DATASET = "This project has no test cases yet. Upload data or generate test cases first."
@@ -144,10 +145,11 @@ class DatasetService:
                 group.without_answer += _unanswered(item)
             if item.split is not None:
                 by_split[item.split.value] = by_split.get(item.split.value, 0) + 1
-        holdout = by_split.get("holdout", round(len(items) * self._settings.dataset_holdout_ratio))
+        holdout = by_split.get("holdout", round(len(items) * self._settings.dataset_two_split_holdout_ratio))
+        minimum = minimum_test_cases(self._settings, self._settings.analysis_min_effect)
         warnings = []
-        if items and holdout < self._settings.dataset_min_holdout:
-            warnings.append(SMALL_HOLDOUT.format(holdout=holdout, minimum=self._settings.dataset_min_holdout))
+        if items and holdout < minimum:
+            warnings.append(SMALL_HOLDOUT.format(holdout=holdout, minimum=minimum))
         optimize = by_split.get("optimize", len(items) - holdout)
         if items and optimize < MIN_OPTIMIZE:
             warnings.append(SMALL_OPTIMIZE.format(optimize=optimize, minimum=MIN_OPTIMIZE))
@@ -234,7 +236,7 @@ class DatasetService:
         if problems:
             raise ValidationFailed(" ".join(problems), {"problems": problems})
         seed = random.SystemRandom().randrange(2**31)
-        ratio = self._settings.dataset_holdout_ratio
+        ratio = self._settings.dataset_two_split_holdout_ratio
         candidates = [SplitCandidate(item.id, item.category, item.source) for item in items]
         await self._repo.set_splits(assign_splits(candidates, ratio, seed))
         await self._repo.update_version(
@@ -291,7 +293,7 @@ class DatasetService:
         dataset = Dataset(project_id=project_id, name=name, kind=kind)
         await self._repo.add(dataset)
         seed = random.SystemRandom().randrange(2**31)
-        ratio = self._settings.dataset_holdout_ratio
+        ratio = self._settings.dataset_two_split_holdout_ratio
         version = DatasetVersion(
             dataset_id=dataset.id,
             version=1,

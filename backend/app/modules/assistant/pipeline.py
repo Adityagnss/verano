@@ -48,7 +48,7 @@ from app.modules.assistant.schemas import (
     SessionStage,
     VerdictOut,
 )
-from app.modules.assistant.search import Point, cases_needed, fronts, pick_winner, quick_sample_size, spread_of
+from app.modules.assistant.search import Point, fronts, pick_winner, quick_sample_size, spread_of
 from app.modules.datasets.schemas import Split
 from app.modules.datasets.service import DatasetService
 from app.modules.engine.columns import request_fields
@@ -57,6 +57,7 @@ from app.modules.engine.repository import EngineRepository
 from app.modules.engine.schemas import ExperimentCreate, ExperimentOrigin, SplitScope
 from app.modules.engine.service import ExperimentService
 from app.modules.evaluation.comparisons import comparison_out
+from app.modules.evaluation.plan import cases_needed, minimum_test_cases
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.evaluation.results import ResultsService
 from app.modules.evaluation.significance import compare, seed_for
@@ -130,8 +131,8 @@ class ImprovementPipeline:
         self._prompts = PromptService(session, self._registry, container.settings)
         self._specs = TaskSpecRepository(session)
         self._embedder = build_embedder(container.settings)
-        self._minimum = container.settings.dataset_min_holdout
-        self._compare_min = container.settings.compare_min_cases
+        self._minimum = minimum_test_cases(container.settings, container.settings.analysis_min_effect)
+        self._compare_min = container.settings.analysis_min_cases
 
     # -- entry points ---------------------------------------------------------------------------------------------
 
@@ -354,13 +355,15 @@ class ImprovementPipeline:
         holdout_cases = len({o.dataset_item_id for o in outcomes if items[o.dataset_item_id].split is Split.HOLDOUT})
         effect = row.target_effect or self._settings.improve_target_effect
         spread = spread_of(optimize)
-        needed = cases_needed(effect, spread)
+        needed = cases_needed(effect, spread, self._settings.analysis_alpha, self._settings.analysis_power)
         sample = quick_sample_size(
             len(optimize),
             effect,
             spread,
             self._settings.improve_quick_min_cases,
             self._settings.improve_quick_max_cases,
+            self._settings.analysis_alpha,
+            self._settings.analysis_power,
         )
         enough = holdout_cases >= needed
         advice = (

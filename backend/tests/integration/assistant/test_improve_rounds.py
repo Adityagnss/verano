@@ -57,7 +57,7 @@ SPLIT_SEED = 7
 
 @pytest.fixture(autouse=True)
 def enough_holdout(container: Container, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(container.settings, "dataset_min_holdout", 10)
+    monkeypatch.setattr(container.settings, "analysis_assumed_spread", 0.01)
     monkeypatch.setattr(dataset_service, "assign_splits", pinned_splits)
 
 

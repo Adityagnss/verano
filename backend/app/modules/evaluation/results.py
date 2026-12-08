@@ -108,7 +108,7 @@ class ResultsService:
             container.jobs,
             EvaluatorSetService(session),
             RegistryService(session, container),
-            container.settings.compare_min_cases,
+            container.settings.analysis_min_cases,
             container.settings,
         )
 

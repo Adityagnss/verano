@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.core.container import ContainerDep
 from app.core.features import CODE_CHECKS, is_enabled, require_feature
+from app.modules.evaluation.plan import minimum_test_cases
 from app.modules.evaluation.plugins.rules import RULES
 from app.modules.evaluation.plugins.rules_extra import RULE_INFO
 from app.modules.evaluation.schemas import MAX_CODE_CHARS, NEEDS_CODE
@@ -71,7 +72,8 @@ async def evidence_thresholds(project: ProjectScope, container: ContainerDep) ->
     """The two settings behind the words "clearly better" and "proven", so the screens can state them."""
     settings = container.settings
     return EvidenceThresholdsOut(
-        clearly_better_min_cases=settings.compare_min_cases, proven_min_holdout=settings.dataset_min_holdout
+        clearly_better_min_cases=settings.analysis_min_cases,
+        proven_min_holdout=minimum_test_cases(settings, settings.analysis_min_effect),
     )
 
 
