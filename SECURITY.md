@@ -26,6 +26,8 @@ addresses through "Test your own app", or to read a stored provider key.
 ## Good to know
 
 - Provider keys are stored encrypted and are never shown again after they are saved.
-- Custom checks written in Python run in a separate container with no internet, a read-only disk and limits.
-  That container shares a network with the backend today, which is a known limit.
+- Custom checks written in Python run in a separate container with a read-only disk and limits. It can reach
+  nothing: no internet, no database, no backend. Its only network is shared with a small gate that passes the
+  backend's and the worker's check requests in and drops anything the sandbox sends. `make ci-isolation` proves
+  this on every change.
 - The runtime screen for prompt injection and personal data catches obvious cases only. It is not a security boundary.

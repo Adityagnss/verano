@@ -22,7 +22,9 @@ project's website and docs), `examples/`.
 ## Before you open a pull request
 
 - `make ci` passes. It is the one gate, locally and in any hosted CI, and it covers the
-  backend, the CLI and the frontend.
+  backend, the CLI, the frontend, the images and the sandbox's isolation. The backend tests run in 4 workers,
+  each with its own databases (`TEST_WORKERS=8 make ci` for more, `0` for none); tests that measure speed are
+  marked `timing` and run alone afterwards.
 - The change follows the code around it: no hardcoded values, one header docstring per file and no
   line comments, registries instead of `if/elif` chains, files in their module's standard place.
 - New behavior has one precise test named as a sentence; no redundant tests. A test that

@@ -164,6 +164,7 @@ def test_compare_to_best_compares_every_other_model_with_the_best_and_adjusts_fo
     assert found["close"].comparisons == 2
 
 
+@pytest.mark.timing
 def test_a_huge_run_keeps_the_work_bounded() -> None:
     n = 100_000
     rng = np.random.default_rng(4)

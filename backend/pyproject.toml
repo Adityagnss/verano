@@ -48,6 +48,7 @@ dev = [
     "types-openpyxl>=3.1.5.20260827",
     "types-defusedxml>=0.7.0.20260504",
     "types-jsonschema>=4.26.0.20260518",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.uv]
@@ -101,6 +102,7 @@ markers = [
     "unit: pure domain tests, no I/O",
     "integration: real Postgres + Valkey via Testcontainers, mock provider",
     "ollama: needs a running local Ollama (opt-in, VERANO_TEST_OLLAMA=1)",
+    "timing: asserts how fast something is; run alone after the parallel tests (make test-all, ci-backend)",
     "auth", "projects", "registry", "gateway", "engine", "evaluation", "edge", "prompts", "datasets", "documents",
 ]
 filterwarnings = [

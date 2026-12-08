@@ -228,6 +228,7 @@ async def test_fetch_by_name_serves_label_version_or_latest_with_etag_and_304(
     assert (await client.get(f"{base(session)}/prompt-by-name/Nope", headers=session.headers)).status_code == 404
 
 
+@pytest.mark.timing
 async def test_fetch_by_name_stays_inside_the_read_budget(client: httpx.AsyncClient, session: Session) -> None:
     prompt_id, (v1, _) = await make_prompt(client, session)
     await put_label(client, session, prompt_id, v1)

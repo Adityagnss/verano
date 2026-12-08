@@ -9,6 +9,9 @@
 # frontend publish no ports; the backend trusts X-Forwarded-For only from Caddy's fixed
 # address on the private `edge` network. Postgres and Valkey are bound to 127.0.0.1 only,
 # for local tools and benchmarks.
+# Users' code checks run in `sandbox`, which can reach nothing: its own network holds only `sandbox-gate`, a
+# forwarder that passes POST /run on from the backend and the worker and refuses anything sent from the sandbox.
+# `make ci-isolation` proves it.
 name: verano
 
 x-backend: &backend
@@ -23,7 +26,7 @@ x-backend: &backend
     VERANO_MOCK_PROVIDER_ENABLED: ${VERANO_MOCK_PROVIDER_ENABLED:-false}
     VERANO_STORAGE_ROOT: /srv/data
     VERANO_EMBEDDING_CACHE_DIR: /srv/data/models
-    VERANO_SANDBOX_URL: http://sandbox:8099
+    VERANO_SANDBOX_URL: http://sandbox-gate:8099
   volumes:
     - files:/srv/data
   networks: [edge, checks]
@@ -106,13 +109,13 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Runs users' custom code checks (ADR 0019). No internet, no database, no secrets: it sits on an internal-only
-  # network that only the backend and the worker share, with a read-only filesystem and tight limits.
+  # Runs users' custom code checks (ADR 0019). No internet, no database, no secrets, no other service: its only
+  # network is `sandbox`, internal, shared with `sandbox-gate` alone. A read-only filesystem and tight limits.
   sandbox:
     image: verano-backend:dev
     pull_policy: never
     command: ["python", "-m", "app.sandbox.server"]
-    networks: [checks]
+    networks: [sandbox]
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -131,8 +134,32 @@ services:
       interval: 15s
       timeout: 4s
       retries: 3
+    restart: unless-stopped
+
+  # The one way into the sandbox. It sits on `checks` (with the backend and the worker) and on `sandbox`, passes
+  # POST /run on to the sandbox, answers 404 to everything else, and drops any request from the sandbox's subnet,
+  # so code that escaped the sandbox finds nothing to talk to. Containers don't route between their networks.
+  sandbox-gate:
+    image: caddy:2.11.4-alpine
+    environment:
+      VERANO_SANDBOX_SUBNET: ${VERANO_SANDBOX_SUBNET:-172.28.1.0/24}
+    volumes:
+      - ./infra/sandbox-gate.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [checks, sandbox]
+    read_only: true
+    tmpfs:
+      - /config:size=1m
+      - /data:size=1m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8098/gate-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     depends_on:
-      backend:
+      sandbox:
         condition: service_healthy
     restart: unless-stopped
 
@@ -201,6 +228,11 @@ services:
 networks:
   checks:
     internal: true
+  sandbox:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${VERANO_SANDBOX_SUBNET:-172.28.1.0/24}
   edge:
     ipam:
       config:
