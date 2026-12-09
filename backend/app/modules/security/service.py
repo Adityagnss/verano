@@ -34,6 +34,7 @@ from app.modules.evaluation.schemas import EvaluatorConfigIn
 from app.modules.evaluation.service import EvaluatorSetService
 from app.modules.generator.repository import TaskSpecRepository
 from app.modules.projects.schemas import ProjectOut
+from app.modules.projects.service import resolved_min_effect
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
 from app.modules.registry.service import RegistryService
@@ -489,7 +490,8 @@ class SecurityService:
         message = pack.message
         approved = sum(c.approved for c in counts)
         if pack.status == PackStatus.DRAFT.value and approved > 0:
-            minimum = minimum_test_cases(self._settings, self._settings.analysis_min_effect)
+            own_effect = await resolved_min_effect(self._session, self._settings, pack.project_id)
+            minimum = minimum_test_cases(self._settings, own_effect)
             needed = math.ceil(minimum / self._settings.dataset_two_split_holdout_ratio)
             if approved < needed:
                 message = f"{message or ''} {SMALL.format(count=approved, minimum=needed)}".strip()

@@ -62,9 +62,12 @@ class CodeTryOut(BaseModel):
 
 class EvidenceThresholdsOut(BaseModel):
     clearly_better_min_cases: int = Field(
-        description="Judged cases needed before two prompts can be called clearly different."
+        description="Judged cases needed before two results can be called clearly different "
+        "(the floor of every analysis plan)."
     )
-    proven_min_holdout: int = Field(description="Held-back cases needed before an improvement can be called proven.")
+    proven_min_holdout: int = Field(
+        description="Test-set cases the project's analysis plan needs before an improvement can be called proven."
+    )
 
 
 @router.get("/evidence-thresholds")
@@ -73,7 +76,7 @@ async def evidence_thresholds(project: ProjectScope, container: ContainerDep) ->
     settings = container.settings
     return EvidenceThresholdsOut(
         clearly_better_min_cases=settings.analysis_min_cases,
-        proven_min_holdout=minimum_test_cases(settings, settings.analysis_min_effect),
+        proven_min_holdout=minimum_test_cases(settings, project.min_effect),
     )
 
 
