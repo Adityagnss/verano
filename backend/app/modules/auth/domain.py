@@ -1,5 +1,6 @@
 """
-Pure auth rules: email normalization, password policy and refresh-token judgement.
+Pure auth rules: email normalization, password policy, refresh-token judgement and the sign-in codes
+the command line shows.
 
 `judge_refresh` decides what presenting a refresh token means, given only its stored
 state and the current time. A token that was already rotated (`used_at` set) being shown
@@ -81,3 +82,20 @@ def password_problem(password: str, min_length: int) -> str | None:
     if len(password) < min_length:
         return f"Use at least {min_length} characters for your password."
     return None
+
+
+USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ"
+USER_CODE_LENGTH = 8
+USER_CODE_GROUP = 4
+
+
+def format_user_code(letters: str) -> str:
+    return f"{letters[:USER_CODE_GROUP]}-{letters[USER_CODE_GROUP:]}"
+
+
+def normalize_user_code(raw: str) -> str | None:
+    """The code as shown, XXXX-XXXX, from whatever case, spaces or dash it was typed with; None when it can't be one."""
+    letters = raw.replace(" ", "").replace("-", "").upper()
+    if len(letters) != USER_CODE_LENGTH or any(char not in USER_CODE_ALPHABET for char in letters):
+        return None
+    return format_user_code(letters)
