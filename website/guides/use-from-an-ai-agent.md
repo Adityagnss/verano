@@ -23,6 +23,8 @@ Most MCP clients take a small JSON block that tells them how to start the server
 }
 ```
 
+Once the command line is published on PyPI, an agent can start it without installing anything: use `"command": "uvx"` and `"args": ["verano", "mcp"]`.
+
 Make a token for it with `verano token create --name agent` (add `--read-only` for an agent that should only look).
 
 ## Read-only by default
