@@ -3,6 +3,7 @@
 import httpx
 import pytest
 
+from app.core.container import Container
 from tests.helpers import sign_up
 
 pytestmark = [pytest.mark.integration, pytest.mark.projects]
@@ -57,3 +58,19 @@ async def test_a_project_can_be_renamed_and_deleted(client: httpx.AsyncClient) -
     assert (await client.delete(f"/api/v1/projects/{a['id']}", headers=headers)).status_code == 204
     assert (await client.get(f"/api/v1/projects/{a['id']}", headers=headers)).status_code == 404
     assert [p["name"] for p in (await client.get("/api/v1/projects", headers=headers)).json()["items"]] == ["B2"]
+
+
+async def test_min_effect_defaults_to_the_setting_and_can_be_set_per_project(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    headers = await sign_up(client, "effect@example.com")
+    project = (await client.post("/api/v1/projects", json={"name": "Triage"}, headers=headers)).json()
+    url = f"/api/v1/projects/{project['id']}"
+    assert (await client.get(url, headers=headers)).json()["min_effect"] == container.settings.analysis_min_effect
+
+    changed = await client.patch(url, json={"name": "Triage", "min_effect": 0.05}, headers=headers)
+    assert (changed.status_code, changed.json()["min_effect"]) == (200, 0.05)
+    assert (await client.get(url, headers=headers)).json()["min_effect"] == 0.05
+    for refused in (0, 1):
+        response = await client.patch(url, json={"name": "Triage", "min_effect": refused}, headers=headers)
+        assert response.status_code == 422

@@ -37,6 +37,7 @@ from app.modules.organizations.schemas import (
 )
 from app.modules.projects.repository import ProjectRepository
 from app.modules.projects.schemas import ProjectOut
+from app.modules.projects.service import project_out
 from app.modules.registry.domain import key_last4
 from app.modules.registry.repository import RegistryRepository
 from app.modules.registry.schemas import CredentialCreate
@@ -64,6 +65,7 @@ class OrganizationService:
         self._projects = ProjectRepository(session)
         self._registry = registry
         self._audit = AuditLog(session, container.settings)
+        self._settings = container.settings
         self._clock = clock
 
     # --- keys --------------------------------------------------------------------------------------
@@ -315,7 +317,7 @@ class OrganizationService:
         project = await self._projects.get_in(project_id, [organization_id])
         if project is None:
             raise NotFound(PROJECT_NOT_IN_WORKSPACE)
-        return ProjectOut.model_validate(project)
+        return project_out(project, self._settings)
 
     async def _used_in(self, key_id: uuid.UUID) -> list[KeyProjectOut]:
         return [

@@ -53,5 +53,12 @@ class ProjectRepository:
             await self._session.flush()
         return project
 
+    async def set_min_effect(self, project_id: uuid.UUID, value: float) -> Project | None:
+        project = await self._session.get(Project, project_id)
+        if project is not None:
+            project.min_effect = value
+            await self._session.flush()
+        return project
+
     async def remove(self, project_id: uuid.UUID) -> None:
         await self._session.execute(delete(Project).where(Project.id == project_id))

@@ -29,6 +29,7 @@ async def get_project(project: ProjectScope) -> ProjectOut:
 async def rename_project(
     body: ProjectRename, project: ProjectScope, principal: CurrentPrincipal, service: ProjectServiceDep
 ) -> ProjectOut:
+    """Renames the project and/or sets its smallest gain worth proving."""
     return await service.rename(principal, project, body)
 
 
