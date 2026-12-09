@@ -24,6 +24,7 @@ from app.modules.evaluation.router import router as results_router
 from app.modules.external_results.router import router as external_results_router
 from app.modules.gateway.router import health_router as provider_health_router
 from app.modules.gateway.router import router as gateway_router
+from app.modules.generator.defaults_router import router as defaults_router
 from app.modules.generator.router import router as generator_router
 from app.modules.logbook.router import router as logbook_router
 from app.modules.organizations.router import router as organizations_router
@@ -54,6 +55,7 @@ for module_router in (
     external_results_router,
     datasets_router,
     documents_router,
+    defaults_router,
     generator_router,
     review_router,
     engine_router,
