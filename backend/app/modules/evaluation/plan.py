@@ -15,8 +15,8 @@ from statistics import NormalDist
 
 from app.core.config import Settings
 from app.modules.evaluation.schemas import AnalysisPlan
+from app.modules.evaluation.significance import SPREAD_FLOOR
 
-SPREAD_FLOOR = 1e-6
 FEWEST_CASES = 2
 NO_EFFECT = "The difference to detect must be above zero."
 
