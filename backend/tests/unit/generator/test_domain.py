@@ -1,4 +1,4 @@
-"""Unit tests for the Eval Generator's pure logic and the dataset split."""
+"""Unit tests for the Eval Generator's pure logic."""
 
 import uuid
 from decimal import Decimal
@@ -7,8 +7,6 @@ from pathlib import Path
 import pytest
 
 from app.core.datafiles import load_yaml
-from app.modules.datasets.domain import SplitCandidate, assign_splits
-from app.modules.datasets.schemas import ItemSource, Split
 from app.modules.generator.domain import (
     EvaluatorCatalog,
     EvaluatorChoice,
@@ -83,18 +81,6 @@ def test_near_duplicates_keep_real_rows_and_drop_repeats() -> None:
     kept = embed(["My card was charged twice"])
     new = embed(["my card was charged twice!", "Where is my parcel?", "where is my parcel ?"])
     assert near_duplicates(kept, new, 0.92) == [0, 2]
-
-
-def test_split_is_stratified_and_holds_out_golden_rows() -> None:
-    items = [SplitCandidate(uuid.uuid4(), "happy_path", ItemSource.GENERATED) for _ in range(67)]
-    items += [SplitCandidate(uuid.uuid4(), "edge_case", ItemSource.GENERATED) for _ in range(30)]
-    items += [SplitCandidate(uuid.uuid4(), "happy_path", ItemSource.GOLDEN) for _ in range(3)]
-    splits = assign_splits(items, 0.3, seed=7)
-    assert sum(split is Split.HOLDOUT for split in splits.values()) == 30
-    edge = [splits[i.id] for i in items if i.category == "edge_case"]
-    assert edge.count(Split.HOLDOUT) == 9
-    assert any(splits[i.id] is Split.HOLDOUT for i in items if i.source is ItemSource.GOLDEN)
-    assert assign_splits(items, 0.3, seed=7) == splits
 
 
 def test_labels_evaluators_and_generator_choice() -> None:

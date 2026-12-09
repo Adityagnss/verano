@@ -16,6 +16,9 @@ those entries with input files, and building the validation report.
   repeats get a suffix, a stray byte-order mark is dropped.
 - `ReportBuilder` counts issues with their row numbers (the file's own numbering: the
   spreadsheet row, the JSONL line, the JSON item), listing at most N rows per issue.
+- `assign_splits` makes the stratified optimize / validate / test (holdout) split, golden rows in every held-out
+  split; `choose_split_mode` falls back to two splits when a held-out split would be smaller than the plan calls for;
+  `near_duplicate_groups` and `merge_near_duplicates` keep near-identical cases in one split.
 - `case_content_hash` is the stable fingerprint of one case's content (inputs, expected output, rubric, context): it
   is how a test set that copies looked-at cases is recognised, and how bundles identify cases.
 - `TableSummary` is what a model sees of a table file (see `processing.attach`).
@@ -27,11 +30,12 @@ import json
 import math
 import random
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel
 
 from app.modules.datasets.schemas import (
@@ -41,6 +45,7 @@ from app.modules.datasets.schemas import (
     IssueKind,
     ItemSource,
     Split,
+    SplitMode,
     ValidationIssue,
     ValidationReport,
 )
@@ -356,32 +361,108 @@ class SplitCandidate:
     source: ItemSource
 
 
-def assign_splits(items: list[SplitCandidate], holdout_ratio: float, seed: int) -> dict[Any, Split]:
+HELD_OUT: tuple[Split, ...] = (Split.HOLDOUT, Split.VALIDATE)
+SPLIT_PRIORITY = {Split.HOLDOUT: 2, Split.VALIDATE: 1, Split.OPTIMIZE: 0}
+NEAR_DUPLICATE_BLOCK = 512
+
+Stratum = tuple[str, ItemSource]
+
+
+def _share(
+    strata: dict[Stratum, list[SplitCandidate]], taken: dict[Stratum, int], ratio: float, total: int
+) -> dict[Stratum, int]:
+    """How many cases of each stratum go to one held-out split: its share rounded down, then the remainder up to
+    round(total x ratio) to the strata with the largest fractional parts, never beyond what a stratum has left."""
+    exact = {key: len(members) * ratio for key, members in strata.items()}
+    room = {key: len(members) - taken[key] for key, members in strata.items()}
+    counts = {key: min(math.floor(value), room[key]) for key, value in exact.items()}
+    remainder = round(total * ratio) - sum(counts.values())
+    open_strata = [key for key in strata if counts[key] < room[key]]
+    for key in sorted(open_strata, key=lambda k: (counts[k] - exact[k], k[0], k[1]))[:remainder]:
+        counts[key] += 1
+    golden = [key for key in strata if key[1] is ItemSource.GOLDEN]
+    if golden and not any(counts[key] for key in golden):
+        key = max(golden, key=lambda k: room[k] - counts[k])
+        if room[key] - counts[key] > 0:
+            counts[key] += 1
+    return counts
+
+
+def assign_splits(items: list[SplitCandidate], ratios: dict[Split, float], seed: int) -> dict[Any, Split]:
     """
-    Stratified optimize / holdout split (DEVELOPMENT.md 2.4). Each (category, source)
-    stratum gets its share of the holdout; the rounding remainders go to the strata with
-    the largest fractional parts, so the overall holdout is round(N x ratio). If golden rows
-    exist, at least one lands in the holdout. Deterministic for a given seed.
+    Stratified split (ROAD_TO_TRUST 4.1): `ratios` gives the share of every held-out split (HOLDOUT is the test
+    set, VALIDATE chooses between candidates); the rest is OPTIMIZE. Each (category, source) stratum gets its share
+    of each held-out split; the rounding remainders go to the strata with the largest fractional parts, so a split
+    holds round(N x ratio) cases. If golden rows exist, at least one lands in every held-out split. Deterministic
+    for a given seed.
     """
-    strata: dict[tuple[str, ItemSource], list[SplitCandidate]] = {}
+    strata: dict[Stratum, list[SplitCandidate]] = {}
     for item in sorted(items, key=lambda i: str(i.id)):
         strata.setdefault((item.category, item.source), []).append(item)
     rng = random.Random(seed)
     for members in strata.values():
         rng.shuffle(members)
-    exact = {key: len(members) * holdout_ratio for key, members in strata.items()}
-    counts = {key: math.floor(value) for key, value in exact.items()}
-    remainder = round(len(items) * holdout_ratio) - sum(counts.values())
-    for key in sorted(exact, key=lambda k: (counts[k] - exact[k], k[0], k[1]))[:remainder]:
-        counts[key] += 1
-    golden = [key for key in strata if key[1] is ItemSource.GOLDEN]
-    if golden and not any(counts[key] for key in golden):
-        counts[max(golden, key=lambda k: len(strata[k]))] += 1
-    return {
-        item.id: Split.HOLDOUT if index < counts[key] else Split.OPTIMIZE
-        for key, members in strata.items()
-        for index, item in enumerate(members)
-    }
+    taken = dict.fromkeys(strata, 0)
+    counts: dict[Split, dict[Stratum, int]] = {}
+    for split in (split for split in HELD_OUT if split in ratios):
+        counts[split] = _share(strata, taken, ratios[split], len(items))
+        for key, count in counts[split].items():
+            taken[key] += count
+    assigned: dict[Any, Split] = {}
+    for key, members in strata.items():
+        edges: list[tuple[Split, int]] = []
+        for split, per_stratum in counts.items():
+            edges.append((split, (edges[-1][1] if edges else 0) + per_stratum[key]))
+        for index, item in enumerate(members):
+            assigned[item.id] = next((split for split, end in edges if index < end), Split.OPTIMIZE)
+    return assigned
+
+
+def choose_split_mode(n: int, settings_ratios: dict[Split, float], planned_cases: int) -> SplitMode:
+    """Three splits only when every held-out split would hold at least the planned number of cases."""
+    large_enough = all(round(n * ratio) >= planned_cases for ratio in settings_ratios.values())
+    return SplitMode.THREE if large_enough else SplitMode.TWO
+
+
+def near_duplicate_groups(vectors: Sequence[Sequence[float]], threshold: float) -> list[int]:
+    """The group of every vector: two vectors whose cosine similarity is above `threshold` share a group (and so do
+    chains of them). The vectors are unit length, so similarity is the dot product. Done in blocks of rows, so memory
+    stays at block x n floats."""
+    if not len(vectors):
+        return []
+    matrix = np.asarray(vectors, dtype=np.float32)
+    parent = list(range(len(matrix)))
+
+    def find(index: int) -> int:
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    for start in range(0, len(matrix), NEAR_DUPLICATE_BLOCK):
+        similarity = matrix[start : start + NEAR_DUPLICATE_BLOCK] @ matrix.T
+        rows, columns = np.nonzero(similarity > threshold)
+        for row, column in zip((rows + start).tolist(), columns.tolist(), strict=True):
+            if column > row:
+                parent[find(column)] = find(row)
+    return [find(index) for index in range(len(matrix))]
+
+
+def merge_near_duplicates(
+    ids: Sequence[Any], splits: dict[Any, Split], groups: Sequence[int]
+) -> tuple[dict[Any, Split], int]:
+    """Every member of a near-duplicate group takes the group's split with the highest priority, so pairs move toward
+    the test set and the test set never shrinks. Returns the new mapping and how many cases changed split."""
+    members: dict[int, list[Any]] = {}
+    for item_id, group in zip(ids, groups, strict=True):
+        members.setdefault(group, []).append(item_id)
+    merged = dict(splits)
+    for together in members.values():
+        target = max((splits[item_id] for item_id in together), key=SPLIT_PRIORITY.__getitem__)
+        for item_id in together:
+            merged[item_id] = target
+    moved = sum(merged[item_id] is not splits[item_id] for item_id in merged)
+    return merged, moved
 
 
 class TableSummary:
