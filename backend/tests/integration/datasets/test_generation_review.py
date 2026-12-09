@@ -136,7 +136,7 @@ async def test_generate_review_and_approve(
     summary = approved.json()
     assert summary["status"] == "approved"
     assert summary["by_split"]["holdout"] == round(summary["item_count"] * 0.3)
-    assert any("holdout will have" in warning for warning in summary["warnings"])
+    assert any("The test set has" in warning for warning in summary["warnings"])
     holdout = await items(client, session, version_id, split="holdout")
     assert any(i["source"] == "golden" for i in holdout)
 
