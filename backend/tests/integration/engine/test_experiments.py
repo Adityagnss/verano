@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.core.container import Container
 from app.core.jobs import InlineJobQueue
 from app.modules.engine.models import TestCaseRun
+from app.modules.evaluation.plan import minimum_test_cases
 from app.modules.gateway.models import LLMCall
 from tests.helpers import Session, approved_project
 
@@ -64,6 +65,22 @@ async def test_an_experiment_runs_every_call_once_and_records_it(
     replay = await start(client, session, body)
     await jobs.drain()
     assert replay["id"] != experiment["id"]
+
+
+async def test_an_experiment_stores_the_projects_analysis_plan_before_it_runs(
+    client: httpx.AsyncClient, session: Session, jobs: InlineJobQueue, container: Container
+) -> None:
+    models = await approved_project(client, session, jobs)
+    project = f"/api/v1/projects/{session.project_id}"
+    changed = await client.patch(project, json={"name": "Plan", "min_effect": 0.05}, headers=session.headers)
+    assert changed.status_code == 200, changed.text
+
+    experiment = await start(client, session, {"models": [{"model_profile_id": models["echo"]}]})
+    await jobs.drain()
+    plan = experiment["config"]["analysis_plan"]
+    assert plan["min_effect"] == 0.05
+    assert plan["planned_cases"] == minimum_test_cases(container.settings, 0.05)
+    assert plan["spread_source"] == "assumed"
 
 
 async def test_the_budget_cap_pauses_the_run_keeps_finished_results_and_resume_repeats_no_call(
