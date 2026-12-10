@@ -46,7 +46,13 @@ const sidebar = [
       { text: "API", link: "/reference/api/" },
     ],
   },
-  { text: "Self-hosting", items: [{ text: "Run it on a server", link: "/self-hosting/" }] },
+  {
+    text: "Self-hosting",
+    items: [
+      { text: "Run it on a server", link: "/self-hosting/" },
+      { text: "Threat model", link: "/guides/threat-model" },
+    ],
+  },
 ]
 
 export default defineConfig({
