@@ -64,7 +64,7 @@ from app.modules.datasets.schemas import (
 )
 from app.modules.evaluation.plan import minimum_test_cases
 from app.modules.generator.domain import case_text
-from app.modules.generator.plugins.embedders import build_embedder
+from app.modules.generator.plugins.embedders import request_embedder
 from app.modules.projects.service import resolved_min_effect
 
 VERSION_NOT_FOUND = "This dataset version doesn't exist in this project."
@@ -409,7 +409,7 @@ class DatasetService:
         mode = choose_split_mode(len(candidates), SPLIT_RATIOS[SplitMode.THREE](self._settings), planned)
         ratios = SPLIT_RATIOS[mode](self._settings)
         splits = assign_splits(candidates, ratios, seed)
-        vectors = await asyncio.to_thread(build_embedder(self._settings).embed, texts) if texts else []
+        vectors = await asyncio.to_thread(request_embedder(self._settings).embed, texts) if texts else []
         groups = near_duplicate_groups(vectors, self._settings.dedupe_similarity)
         merged, moved = merge_near_duplicates([c.id for c in candidates], splits, groups) if groups else (splits, 0)
         return SplitOutcome(mode, ratios, merged, moved)
