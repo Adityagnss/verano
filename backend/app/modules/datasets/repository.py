@@ -7,17 +7,21 @@ start at the same time can't both create a draft. Items are written in batches w
 multi-row INSERT each, and a file's items are replaced as a whole, which makes re-running an
 import produce the same result instead of duplicates. Item reads and writes for review
 are always scoped to one dataset version, plus an optional filter or id list.
+Test-set looks are counted by shared test-case content: `count_overlapping_looks` counts the project's looks at any
+version whose test split shares a content hash with the given version's test split, in one query that uses the
+(dataset_version_id, content_hash) index.
 """
 
 import uuid
 from collections.abc import Sequence
 from typing import Any, TypeVar
 
-from sqlalchemy import Delete, Select, Update, delete, func, insert, select, update
+from sqlalchemy import Delete, Select, Update, delete, exists, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.pagination import PageParams, keyset
-from app.modules.datasets.models import Dataset, DatasetItem, DatasetVersion, InputFile
+from app.modules.datasets.models import Dataset, DatasetItem, DatasetVersion, InputFile, TestSetLook
 from app.modules.datasets.schemas import DatasetVersionStatus, ItemFilter, ItemSource, Split
 
 
@@ -190,6 +194,38 @@ class DatasetRepository:
             .where(DatasetVersion.id == version_id)
         )
         return (await self._session.execute(query)).scalar_one()
+
+    async def add_look(self, row: TestSetLook) -> None:
+        self._session.add(row)
+        await self._session.flush()
+        await self._session.refresh(row)
+
+    async def look_by_experiment(self, experiment_id: uuid.UUID) -> TestSetLook | None:
+        return await self._session.scalar(select(TestSetLook).where(TestSetLook.experiment_id == experiment_id))
+
+    async def look_by_session(self, session_id: uuid.UUID) -> TestSetLook | None:
+        return await self._session.scalar(select(TestSetLook).where(TestSetLook.session_id == session_id).limit(1))
+
+    async def move_look(self, look_id: uuid.UUID, experiment_id: uuid.UUID) -> None:
+        await self._session.execute(
+            update(TestSetLook).where(TestSetLook.id == look_id).values(experiment_id=experiment_id)
+        )
+
+    async def count_overlapping_looks(self, project_id: uuid.UUID, version_id: uuid.UUID) -> int:
+        looked, current = aliased(DatasetItem), aliased(DatasetItem)
+        shared = exists(
+            select(1)
+            .select_from(looked)
+            .join(current, looked.content_hash == current.content_hash)
+            .where(
+                looked.dataset_version_id == TestSetLook.dataset_version_id,
+                looked.split == Split.HOLDOUT,
+                current.dataset_version_id == version_id,
+                current.split == Split.HOLDOUT,
+            )
+        )
+        query = select(func.count()).select_from(TestSetLook).where(TestSetLook.project_id == project_id, shared)
+        return int(await self._session.scalar(query) or 0)
 
 
 Q = TypeVar("Q", Select[Any], Update, Delete)
