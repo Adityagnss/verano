@@ -20,7 +20,7 @@ from app.core.container import Container
 from app.core.errors import Conflict, NotFound
 from app.core.jobs import JobQueue
 from app.core.security import Principal
-from app.modules.datasets.schemas import SplitMode
+from app.modules.datasets.schemas import LookPurpose, SplitMode
 from app.modules.datasets.service import DatasetService
 from app.modules.engine.estimate import estimate_judging
 from app.modules.engine.fingerprint import config_hash
@@ -406,8 +406,9 @@ class ResultsService:
         """`experiment_id` (usually the newer prompt version) against `against_id`, per model, on the cases both
         judged, with the verdict and its evidence judged by the plan the newer experiment stored (the project's
         current plan for experiments made before plans existed). The comparison counts as reused unless both sides
-        were scored on the test split alone. Refused when the two were scored differently, since their numbers
-        would not mean the same."""
+        were scored on the test split alone. Viewing a comparison that touches the test split records one look per
+        experiment, and the evidence counts the looks made before it. Refused when the two were scored differently,
+        since their numbers would not mean the same."""
         if experiment_id == against_id:
             raise Conflict(SAME_EXPERIMENT)
         current = await self._experiment(project_id, experiment_id)
@@ -427,6 +428,13 @@ class ResultsService:
         version = await self._datasets.approved_version(project_id, current.dataset_version_id)
         lower_trust = version.split_mode is SplitMode.TWO
         on_holdout = current.split_scope is SplitScope.HOLDOUT and earlier.split_scope is SplitScope.HOLDOUT
+        looked = next((e for e in (current, earlier) if e.split_scope in (SplitScope.HOLDOUT, SplitScope.ALL)), None)
+        uses_before = 0
+        if looked is not None:
+            look = await self._datasets.record_test_look(
+                project_id, looked.dataset_version_id, looked.id, None, LookPurpose.COMPARE, reused=False
+            )
+            uses_before = look.uses_before
         models = []
         for model_id in sorted({o.model_profile_id for o in now} & {o.model_profile_id for o in before}, key=str):
             mine = case_results(o for o in now if o.model_profile_id == model_id)
@@ -438,7 +446,7 @@ class ResultsService:
                     model_profile_id=model_id,
                     model=names.get(str(model_id), str(model_id)),
                     comparison=comparison_out(found),
-                    evidence=decide(found, plan, 0, lower_trust, on_holdout=on_holdout),
+                    evidence=decide(found, plan, uses_before, lower_trust, on_holdout=on_holdout),
                     fixed=sorted(uuid.UUID(c) for c in common if mine[c].passed and not theirs[c].passed),
                     broken=sorted(uuid.UUID(c) for c in common if theirs[c].passed and not mine[c].passed),
                 )
