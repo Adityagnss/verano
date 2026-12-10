@@ -9,7 +9,7 @@
 # libraries once at build time, so a bad strip can never ship.
 FROM astral/uv:0.12.19 AS uv
 
-FROM python:3.12.14-slim-bookworm AS build
+FROM python:3.12.16-slim-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -23,8 +23,10 @@ RUN --mount=type=cache,target=/root/.cache/uv --mount=type=secret,id=corp_ca,req
 RUN find /opt/venv -name "*.so*" -type f -not -path "*.libs/*" -exec strip --strip-unneeded {} + \
  && rm -rf /opt/venv/lib/python3.12/site-packages/litellm/proxy/_experimental/out
 
-FROM python:3.12.14-slim-bookworm AS runtime
+FROM python:3.12.16-slim-bookworm AS runtime
 LABEL dev.verano.image="backend"
+# Debian's security fixes land between base-image releases; taking them here keeps the image scan (security.yml) clean.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DEEPEVAL_TELEMETRY_OPT_OUT=YES \
     LITELLM_MODE=PRODUCTION LITELLM_LOCAL_MODEL_COST_MAP=True HF_HOME=/srv/data/models/huggingface
 # The commit recorded in experiment bundles; empty when not passed.
