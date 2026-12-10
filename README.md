@@ -86,7 +86,7 @@ You do not need to write code to start. Everything in the browser also works fro
 | Feature | What it does | Guide |
 |---|---|---|
 | Cost shown first | Every run, generation and judge call shows its price before it starts. Budget caps and a Stop button. Nothing paid begins without your say-so. | [Improve a prompt](https://adityagnss.github.io/verano/guides/improve-a-prompt) |
-| Proof on held-back cases | A new prompt is written from one part of your cases and checked on a part it never saw. If it does not clearly win, Verano says "Not proven". | [How it works](https://adityagnss.github.io/verano/how-it-works) |
+| Proof on a test set | A new prompt is written from one part of your cases, chosen on a validation part and checked once on a test set it never saw. If it does not clearly win, Verano says which result it got instead. | [How it works](https://adityagnss.github.io/verano/how-it-works) |
 | Write a prompt from documents | No prompt yet? Add your documents and press Write it for me. Verano drafts a first prompt and says why it wrote each part. | [Guide](https://adityagnss.github.io/verano/guides/write-a-prompt-from-documents) |
 | Test cases you approve | Verano generates inputs and expected answers. You review and approve every one. | [Quickstart](https://adityagnss.github.io/verano/get-started/quickstart) |
 | A judge you can read | See every request the judge received. Label answers yourself and see how often the judge agrees with you. | [Quickstart](https://adityagnss.github.io/verano/get-started/quickstart) |
@@ -106,7 +106,7 @@ flowchart LR
     B --> C[Run on your models]
     C --> D[Compare quality, cost, speed]
     D --> E[Improve the prompt]
-    E --> F{Wins on held-back cases?}
+    E --> F{Wins on the test set?}
     F -->|yes| G[Proven better]
     F -->|no| H[Not proven]
 ```
@@ -116,10 +116,10 @@ The web app walks you through these pages in order. Each page opens with what it
 1. **Connect models.** Add a provider key. Verano checks it with a free request before saving it, then lists the chat models with their prices. Tick the ones to compare.
 2. **Write your prompt.** A system prompt, a user prompt with `{{ variables }}`, or both. A live check shows what each test case needs and whether it fits each model. Or press Write it for me to draft one from your documents.
 3. **Add examples.** Optional. Upload a golden set (inputs with answers), input files, or reference documents. Map the columns and see a row-numbered report.
-4. **Approve test cases.** Verano describes the task for you to confirm, shows the cost, fills the gaps with generated cases and drafted answers, and you approve them. Approval splits the cases into an "improve" part and a "held back" part.
+4. **Approve test cases.** Verano describes the task for you to confirm, shows the cost, fills the gaps with generated cases and drafted answers, and you approve them. Approval splits the cases into an "improve" part, a "validation" part and a "test set".
 5. **Run the test.** Choose runs per model, temperature and max tokens. See the cost preview and live progress. A run can be paused at its budget cap and resumed.
 6. **Compare results.** Quality, pass rate, consistency, how alike the answers are across runs, time and cost per model. Export to CSV. A run configuration panel shows exactly what was used, with a Re-run with same settings button.
-7. **Improve the prompt.** Verano groups the failures into named reasons, writes better prompts, tests them, and checks the best one on the held-back cases. You can save the best prompt even when it is not proven, and copy or download it.
+7. **Improve the prompt.** Verano groups the failures into named reasons, writes better prompts, tests them, and chooses between them on the validation part and checks the final one once on the test set. You can save the best prompt even when it is not proven, and copy or download it.
 
 Alongside the steps:
 
@@ -134,13 +134,13 @@ Alongside the steps:
 
 Verano is careful about the word "better".
 
-1. Your approved cases are split into an improve part and a held-back part.
-2. Better prompts are written and tested using only the improve part.
-3. The best one is then run on the held-back part, which it has never seen.
+1. Your approved cases are split into an improve part, a validation part and a test set (`VERANO_DATASET_HOLDOUT_RATIO`, `VERANO_DATASET_VALIDATE_RATIO`). With too few cases the split is two, set by `VERANO_DATASET_TWO_SPLIT_HOLDOUT_RATIO`, and every result is labelled "lower trust: no separate test set".
+2. Better prompts are written and tested using only the improve part, and each round chooses its winner on the validation part.
+3. The final prompt is then run once on the test set, which it has never seen. A test set that was looked at before is only reused on purpose and is labelled that way (`VERANO_TEST_SET_REUSE_WARNING_AFTER` adds a warning).
 4. Verano compares the two prompts case by case with a statistical test, not just the averages.
-5. It reports one of three results: **Proven better**, **Not proven**, or **Worse**.
+5. It reports one of six results: **Proven better**, **Better on a reused test set**, **Better, but small**, **No clear difference**, **Worse** or **Not enough data**. Accept needs a label in `VERANO_VERDICT_ACCEPTABLE_LABELS`.
 
-A clear result needs enough held-back cases. The default minimum is 15, which usually means about 50 test cases in total. With fewer, Verano shows the numbers and says "Not proven". It still keeps the best prompt it wrote, so you can save it, copy it and try it yourself.
+A clear result needs enough test-set cases. The plan stored before the run works the number out from the project's smallest improvement worth proving (`VERANO_ANALYSIS_MIN_EFFECT`, `VERANO_ANALYSIS_ALPHA`, `VERANO_ANALYSIS_POWER`, `VERANO_ANALYSIS_ASSUMED_SPREAD`), never fewer than `VERANO_ANALYSIS_MIN_CASES`. With fewer, Verano shows the numbers and says "Not enough data". It still keeps the best prompt it wrote, so you can save it, copy it and try it yourself.
 
 ## Quick start
 
@@ -349,7 +349,7 @@ On GitHub, CI runs the same targets as parallel jobs and takes about four minute
 Verano is pre-1.0.
 
 - The whole loop is built and tested, and has run on real Claude models in small tests.
-- Those tests were too small to prove an improved prompt, so Verano said "Not proven". About 50 test cases are needed for a clear result.
+- Those tests were too small to prove an improved prompt, so Verano said "Not enough data": the test set was smaller than the plan needs for a clear result.
 - The command line is not on PyPI and the SDKs are not on npm yet. Install them from a clone.
 - The safety pack is small compared with dedicated red-teaming tools. The runtime screen catches obvious cases only and is not a security boundary.
 - The GitHub Action has run in one real job, using the test provider.

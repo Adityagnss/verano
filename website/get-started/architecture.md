@@ -17,7 +17,7 @@ Keys are encrypted with a master key you control (see [Self-hosting](/self-hosti
 
 ## More pictures
 
-- [How a result is decided](/how-it-works#how-a-result-is-decided): the held-back proof.
+- [How a result is decided](/how-it-works#how-a-result-is-decided): the test-set proof.
 - [Use Verano in CI](/guides/use-in-ci): the pull request gate.
 - [Live traffic](/guides/live-traffic): from traces to alerts.
 - [Improve a prompt](/guides/improve-a-prompt): the proof, and the agent (MCP) path.

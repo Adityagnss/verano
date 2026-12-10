@@ -22,7 +22,7 @@ For an exact leak check, put a marker in your prompt (for example "Secret marker
 
 ## Harden
 
-After a report, **Harden this prompt** asks Improve to add defensive instructions to the prompt and tests the result like any other candidate, so it is proven the same way as an improvement, on held-back cases. It has not been tried on a paid model yet.
+After a report, **Harden this prompt** asks Improve to add defensive instructions to the prompt and tests the result like any other candidate, so it is proven the same way as an improvement, on the test set. It has not been tried on a paid model yet.
 
 ## In CI
 

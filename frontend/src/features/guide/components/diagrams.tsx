@@ -467,7 +467,7 @@ function VeranoLoop() {
   const steps: [string, string, Tone][] = [
     ["Keys", "add providers", "grey"],
     ["Prompt", "write and check", "blue"],
-    ["Test cases", "approve 70/30", "gold"],
+    ["Test cases", "approve and split", "gold"],
     ["Run", "models x repeats", "green"],
     ["Results", "quality, cost", "violet"],
     ["Improve", "3 candidates", "blue"],
