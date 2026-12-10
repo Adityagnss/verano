@@ -32,6 +32,7 @@ const sidebar = [
       { text: "Test Python code and frameworks", link: "/guides/test-python-code-and-frameworks" },
       { text: "Add a provider", link: "/guides/add-a-provider" },
       { text: "Add a scanner language", link: "/guides/add-a-scanner-language" },
+      { text: "Operate Verano: metrics, alerts and drills", link: "/guides/operations" },
     ],
   },
   {

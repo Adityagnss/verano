@@ -97,7 +97,7 @@ These run as tests, so a change that breaks one is caught before it ships. Paths
 | 429 storm | The call rate for that key falls, and answered calls bring it back up step by step to its ceiling | `integration/gateway/test_gateway_drills.py::test_a_429_storm_cuts_the_rate_and_answered_calls_bring_it_back_to_the_ceiling` |
 | Worker killed mid-run | The dead worker's lease runs out, the sweeper returns its calls to pending, the run finishes, no call is made twice, and `verano_lease_expiries_total{kind="calls"}` counts it | `integration/engine/test_engine_drills.py::test_a_worker_killed_mid_run_loses_its_lease_the_run_resumes_and_no_call_is_made_twice` |
 | Database restart | A run cut by a Postgres restart finishes afterwards, each call made once | `integration/core/test_restarts.py::test_a_run_cut_by_a_postgres_restart_finishes_afterwards_with_each_call_made_once` |
-| Valkey restart | Calls keep going through and `/metrics` keeps answering | `integration/core/test_restarts.py::test_after_a_valkey_restart_calls_go_through_and_rate_limits_start_fresh` |
+| Valkey restart | Calls keep going through and `/metrics` keeps answering | `integration/core/test_restarts.py::test_after_a_valkey_restart_that_loses_its_data_calls_go_through` |
 
 The Valkey drill runs Valkey without saving to disk, which is the worst case: everything it held is gone. The Compose stack saves to disk (`--appendonly yes`), so after a normal restart the counters and rate-limit state are still there.
 

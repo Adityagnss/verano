@@ -143,7 +143,7 @@ async def test_a_run_cut_by_a_postgres_restart_finishes_afterwards_with_each_cal
     assert len(calls) == RUNS * CASES == distinct
 
 
-async def test_after_a_valkey_restart_calls_go_through_and_rate_limits_start_fresh(restartable: Restartable) -> None:
+async def test_after_a_valkey_restart_that_loses_its_data_calls_go_through(restartable: Restartable) -> None:
     client, container = restartable.client, restartable.container
     headers = await sign_up(client, f"owner-{uuid.uuid4().hex[:8]}@example.com")
     project = await client.post("/api/v1/projects", json={"name": "Support triage"}, headers=headers)
