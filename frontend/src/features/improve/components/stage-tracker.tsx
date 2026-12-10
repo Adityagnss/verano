@@ -1,17 +1,17 @@
-/** The four stages of an improvement session, with the finished ones checked and the current one marked. */
+/** The five stages of an improvement session, with the finished ones checked and the current one marked. */
 import { Check, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 import { IMPROVE_COPY } from "../copy"
 
-const ORDER = ["analyzing", "testing", "confirming", "done"]
+const ORDER = ["analyzing", "testing", "confirming", "final_test", "done"]
 
 export function StageTracker({ stage }: { stage: string }) {
   const failed = stage === "failed" || stage === "stopped"
   const current = failed ? -1 : ORDER.indexOf(stage === "quick" ? "testing" : stage)
   return (
-    <ol className="grid gap-2 sm:grid-cols-4">
+    <ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
       {IMPROVE_COPY.tracker.map((label, index) => {
         const done = !failed && (index < current || stage === "done")
         const active = !failed && index === current && stage !== "done"

@@ -1,7 +1,8 @@
 /**
  * The evidence behind one verdict: the label, the interval, the effect size, the pass rate, the cases against the
  * planned number, how often the test set was looked at, and the lower-trust badge when there was no separate test
- * set. A line is shown only when the server sent its value.
+ * set. A line is shown only when the server sent its value; `showLabel` is off where the label is already the
+ * headline.
  */
 import { StatusBadge, type Tone } from "@/components/common/status-badge"
 import type { VerdictEvidence as Evidence } from "@/lib/api/types"
@@ -36,13 +37,15 @@ function lines(e: Evidence): string[] {
   return out.filter((line): line is string => line !== null)
 }
 
-export function VerdictEvidence({ evidence }: { evidence: Evidence }) {
+export function VerdictEvidence({ evidence, showLabel = true }: { evidence: Evidence; showLabel?: boolean }) {
   return (
     <div className="flex flex-col gap-1.5" data-testid="verdict-evidence">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone={TONE[VERDICT_KIND[evidence.label]]}>
-          {VERDICT_COPY.labels[evidence.label]}
-        </StatusBadge>
+        {showLabel ? (
+          <StatusBadge tone={TONE[VERDICT_KIND[evidence.label]]}>
+            {VERDICT_COPY.labels[evidence.label]}
+          </StatusBadge>
+        ) : null}
         {evidence.lower_trust ? <StatusBadge tone="warning">{VERDICT_COPY.lowerTrust}</StatusBadge> : null}
       </div>
       <ul className="text-text-secondary flex flex-col gap-0.5 text-xs">

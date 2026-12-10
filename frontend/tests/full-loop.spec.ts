@@ -58,7 +58,7 @@ test("the whole loop runs from keys to an improvement verdict", async ({ page, b
   }
   await page.getByRole("button", { name: "Approve test cases" }).click()
   await expect(page.getByText("Test cases approved (version 1)").first()).toBeVisible()
-  await expect(page.getByText(/held back to check the result/)).toBeVisible()
+  await expect(page.getByText(/(Three|Two) splits: \d+ to improve on/)).toBeVisible()
 
   await goToPage(page, /^Run the test/)
   // both ticked models run by default; the per-model table moved under Expert settings
@@ -75,7 +75,9 @@ test("the whole loop runs from keys to an improvement verdict", async ({ page, b
   await page.getByRole("button", { name: "Find what's failing and suggest fixes" }).click()
   await expect(page.getByText("Echoes the ticket")).toBeVisible({ timeout: 90_000 })
   await expect(page.getByText("strict output rule").first()).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText(/Not proven: only \d+ held-back cases were judged/)).toBeVisible({
+  await expect(
+    page.getByText(/Not enough data: \d+ test cases were judged and the plan needs \d+/).first(),
+  ).toBeVisible({
     timeout: 120_000,
   })
 

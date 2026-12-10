@@ -11,7 +11,7 @@ import type { CaseResultOut } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
 
 import { LABEL_COPY, RESULTS_COPY } from "../copy"
-import { BLIND_COPY } from "../screens-copy"
+import { BLIND_COPY, SPLIT_NAMES } from "../screens-copy"
 import { AppCalls } from "./app-calls"
 import { EvidencePanel } from "./evidence-panel"
 import { JudgeCalls } from "./judge-calls"
@@ -63,7 +63,7 @@ export function CaseView({
             {item.source.replace("_", " ")}
           </StatusBadge>
           {item.split ? (
-            <StatusBadge tone="neutral">{item.split === "holdout" ? "held back" : "improve"}</StatusBadge>
+            <StatusBadge tone="neutral">{SPLIT_NAMES[item.split] ?? item.split}</StatusBadge>
           ) : null}
           {notJudged ? (
             <StatusBadge tone="warning" icon={<CircleAlert />} className="ml-auto">

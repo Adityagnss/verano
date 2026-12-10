@@ -11,10 +11,25 @@ export const PROOF_COPY = {
   clearly: (n: number) =>
     `Clearly better: two prompts or models were compared on at least ${n} test cases that both were judged on, and the gap is larger than chance would explain. With fewer cases the result says “too few cases to tell”.`,
   proven: (n: number) =>
-    `Proven: an improvement is only called proven when it also wins on at least ${n} held-back test cases, which Improve never looked at while it was writing the new prompt. A win on cases it practised on is not proof.`,
+    `Proven: an improvement is only called proven when it also wins on at least ${n} test-set cases, which Improve never looked at while it was writing or choosing the new prompt. A win on cases it practised on is not proof.`,
   difference:
     "So “clearly better” is a statement about one comparison, and “proven” asks for fresh cases as well. A prompt can be clearly better without being proven yet.",
   fallback: "Loading the exact numbers…",
+}
+
+/** What a case's split is called on screen. */
+export const SPLIT_NAMES: Record<string, string> = {
+  holdout: "test set",
+  validate: "validation",
+  optimize: "improve",
+}
+
+/** What a run's scope is called on screen. */
+export const SCOPE_NAMES: Record<string, string> = {
+  all: "All approved cases",
+  optimize: "Improve part only",
+  validate: "Validation part only",
+  holdout: "Test set only",
 }
 
 export const CALLS_COPY = {
