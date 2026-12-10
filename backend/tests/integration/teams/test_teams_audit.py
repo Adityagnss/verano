@@ -6,7 +6,6 @@ filtered and downloaded, only owners and admins can read it, and nothing can cha
 import csv
 import io
 import json
-import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -18,9 +17,7 @@ from sqlalchemy.exc import DBAPIError
 from app.core.container import Container
 from app.core.jobs import InlineJobQueue
 from app.core.security import utcnow
-from app.modules.assistant.models import PromptCandidate
-from app.modules.assistant.schemas import CandidateOutcome
-from tests.helpers import Session, approved_project, base, create_prompt, judged_project, run_good
+from tests.helpers import Session, approved_project, base, create_prompt, judged_project, make_acceptable, run_good
 from tests.integration.teams.conftest import ProviderMock, Team
 
 pytestmark = [pytest.mark.integration, pytest.mark.auth]
@@ -191,12 +188,8 @@ async def test_accepting_an_improvement_is_recorded(
             f"{team.proj}/improvements/latest", params={"experiment_id": experiment["id"]}, headers=team.headers
         )
     ).json()
-    chosen = next(c for c in result["candidates"] if c["holdout_experiment_id"])
-    async with container.database.sessions() as db:
-        row = await db.get(PromptCandidate, uuid.UUID(chosen["id"]))
-        assert row is not None
-        row.outcome = CandidateOutcome.BETTER
-        await db.commit()
+    chosen = result["candidates"][0]
+    await make_acceptable(container, result["id"], chosen["id"])
     accept = f"{team.proj}/improvements/{result['id']}/candidates/{chosen['id']}/accept"
     assert (await client.post(accept, headers=team.h("member"))).status_code == 200
     accepted = [e for e in await events(client, team) if e["action"] == "version.accepted"]

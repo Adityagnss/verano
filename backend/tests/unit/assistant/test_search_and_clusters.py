@@ -1,4 +1,4 @@
-"""Unit tests for Improve's search rules (Pareto fronts, sizing, labels) and the bounded failure clustering."""
+"""Unit tests for Improve's search rules (Pareto fronts, sizing, the choice on validation) and failure clustering."""
 
 import asyncio
 import hashlib
@@ -18,7 +18,7 @@ from app.modules.assistant.search import (
     fronts,
     pick_winner,
     quick_sample_size,
-    round_label,
+    select_on_validation,
     spread_of,
 )
 from app.modules.evaluation.plan import cases_needed
@@ -43,7 +43,7 @@ def test_pareto_fronts_and_winner() -> None:
     assert pick_winner([]) is None and fronts([]) == []
 
 
-def test_sizing_and_labels() -> None:
+def test_sizing_and_quick_sample() -> None:
     assert cases_needed(0.1, 0.25, ALPHA, POWER) == 50
     assert cases_needed(0.2, 0.25, ALPHA, POWER) < cases_needed(0.1, 0.25, ALPHA, POWER)
     with pytest.raises(ValueError, match="above zero"):
@@ -52,9 +52,18 @@ def test_sizing_and_labels() -> None:
     assert quick_sample_size(100, 0.1, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 8
     assert quick_sample_size(5, 0.1, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 5
     assert quick_sample_size(100, 0.01, 0.25, low=8, high=20, alpha=ALPHA, power=POWER) == 20
-    assert round_label(True, 30, 20) == "Proven on held-back cases"
-    assert "only 5 held-back cases" in round_label(False, 5, 20)
-    assert round_label(False, 30, 20) == "Not proven"
+
+
+def test_holm_selection_rejects_a_candidate_that_only_wins_before_correction() -> None:
+    alone = [("a", 0.10, 0.03)]
+    assert select_on_validation(alone, ALPHA) == "a"
+    several = [("a", 0.10, 0.03), ("b", 0.05, 0.40), ("c", 0.02, 0.70)]
+    assert select_on_validation(several, ALPHA) is None
+    clear = [("a", 0.10, 0.001), ("b", 0.12, 0.004), ("c", -0.20, 0.0001), ("d", None, 1.0)]
+    assert select_on_validation(clear, ALPHA) == "b"
+    tied = [("y", 0.1, 0.001), ("x", 0.1, 0.001)]
+    assert select_on_validation(tied, ALPHA) == "x"
+    assert select_on_validation([], ALPHA) is None
 
 
 def blobs(count: int, groups: int) -> list[tuple[str, str]]:

@@ -1,20 +1,29 @@
 """
-Improve, job side (DEVELOPMENT.md 5.2-5.4, ADR 0036): several rounds in one session.
+Improve, job side (DEVELOPMENT.md 5.2-5.4, ROAD_TO_TRUST 4.2 and 4.5, ADR 0036): several rounds in one session. A
+round never looks at the test set; the test set is looked at once, at the end, for the final prompt only.
 
 A round starts from the current best prompt and the scored optimize-split run of it:
 1. `improve` reads its failed cases a page at a time (`failures.py`): a small number are grouped by one model call; a
    large number are clustered by embedding in bounded memory and the model only names the biggest clusters.
 2. A population of candidates is written (one call each, each with its own approach and with what earlier rounds
-   tried and why it did or did not work: reflective rewriting). Drafts that cannot be tested are kept as rejected.
+   tried, as a strategy and one fixed phrase for how it ended, never a score: reflective rewriting). Drafts that
+   cannot be tested are kept as rejected.
 3. Optional quick check: every candidate runs on a small fixed sample first; only the best few get the full test.
 4. Full optimize-split test of the survivors. Candidates are sorted into Pareto fronts on quality, cost and prompt
-   length; the best-quality candidate of the first front is the round's winner.
-5. The winner runs on the held-back split and is compared with the round's starting prompt on the same held-back cases
-   with the significance engine. **Every winner passes this test**: proven, or labelled "not proven".
-A proven winner starts the next round (up to the session's round limit); an unproven one ends the session, so no round
-is ever built on a result that was not proven. The session's final answer is its last proven winner.
-`advance` moves a session on whenever one of its experiments has been scored. Both writer calls use the model chosen
-when the session was started, else the baseline experiment's judge.
+   length; the candidates on the first front are the round's finalists, every other one is set aside as dominated.
+5. The finalists run on the validation split (a three-split dataset) and are compared with the round's starting
+   prompt on the same cases (`selection.py`); in a two-split dataset the optimize runs are used instead, and every
+   verdict is then labelled lower trust. The p-values are Holm-adjusted for the number of finalists
+   (`search.select_on_validation`): the candidate with the largest gain that stays significant is the round's winner,
+   and none is chosen when none stays significant. No validation number is stored on a candidate or shown.
+A winner starts the next round (up to the session's round limit). When the rounds end, or none was chosen, the last
+winner is the session's final prompt, and ONLY it runs on the test set (the holdout split), once per session, against
+the original prompt. That run is the session's single recorded look at the test set (`test_set_looks`, linked by
+experiment and session; a restarted final test moves the look); its `VerdictEvidence` is `summary["versus_first"]`
+and decides whether Accept is allowed. With no winner the test set is not used at all.
+`PromptCandidate.holdout_experiment_id` holds the candidate's validation-scope run (null in a two-split dataset);
+the final test run is `summary["test_experiment_id"]`. `advance` moves a session on whenever one of its experiments has
+been scored. Both writer calls use the model chosen when the session was started, else the baseline experiment's judge.
 """
 
 import asyncio
@@ -33,7 +42,14 @@ from app.core.jobs import JobQueue
 from app.core.leases import Heartbeat, deadline
 from app.core.security import utcnow
 from app.core.templates import render_system_prompt
-from app.modules.assistant.domain import DIFFERENT_JUDGE, UNJUDGED, verdict
+from app.modules.assistant.domain import (
+    DIFFERENT_JUDGE,
+    NOT_SELECTED_TEXT,
+    SELECTED_TEXT,
+    UNJUDGED,
+    history_outcome,
+    verdict_message,
+)
 from app.modules.assistant.failures import analyse, failure_pages
 from app.modules.assistant.models import OptimizationSession, PromptCandidate
 from app.modules.assistant.proposals import MAX_FAILURES, store_candidates, store_cluster_analysis, store_clusters
@@ -48,8 +64,9 @@ from app.modules.assistant.schemas import (
     SessionStage,
     VerdictOut,
 )
-from app.modules.assistant.search import Point, fronts, pick_winner, quick_sample_size, spread_of
-from app.modules.datasets.schemas import Split
+from app.modules.assistant.search import Point, fronts, pick_winner, quick_sample_size, select_on_validation, spread_of
+from app.modules.assistant.selection import selection_entries
+from app.modules.datasets.schemas import LookPurpose, Split, SplitMode
 from app.modules.datasets.service import DatasetService
 from app.modules.engine.columns import request_fields
 from app.modules.engine.models import Experiment
@@ -57,14 +74,17 @@ from app.modules.engine.repository import EngineRepository
 from app.modules.engine.schemas import ExperimentCreate, ExperimentOrigin, SplitScope
 from app.modules.engine.service import ExperimentService
 from app.modules.evaluation.comparisons import comparison_out
-from app.modules.evaluation.plan import cases_needed, minimum_test_cases
+from app.modules.evaluation.plan import build_plan
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.evaluation.results import ResultsService
+from app.modules.evaluation.schemas import AnalysisPlan
 from app.modules.evaluation.significance import compare, seed_for
+from app.modules.evaluation.verdicts import decide
 from app.modules.gateway.dependencies import build_gateway
 from app.modules.gateway.schemas import CallContext, CallPurpose, Message
 from app.modules.generator.plugins.embedders import build_embedder
 from app.modules.generator.repository import TaskSpecRepository
+from app.modules.projects.service import resolved_min_effect
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
 from app.modules.registry.schemas import CallTarget
@@ -92,7 +112,17 @@ NAME_EXAMPLES = 3
 NAMED_CLUSTERS = 12
 MAX_EXAMPLES = 8
 TERMINAL = {"completed", "cancelled", "failed"}
-WORKING = {SessionStage.ANALYZING, SessionStage.QUICK, SessionStage.TESTING, SessionStage.CONFIRMING}
+WORKING = {
+    SessionStage.ANALYZING,
+    SessionStage.QUICK,
+    SessionStage.TESTING,
+    SessionStage.CONFIRMING,
+    SessionStage.FINAL_TEST,
+}
+SELECTION: dict[SplitMode, tuple[Split, SplitScope | None]] = {
+    SplitMode.THREE: (Split.VALIDATE, SplitScope.VALIDATE),
+    SplitMode.TWO: (Split.OPTIMIZE, None),
+}
 IMPROVE_JOB = "assistant.improve"
 NO_FAILURES = "Every optimize case passed, so there is nothing to learn from. The current prompt is doing well."
 NO_FAILURES_LATER = "Round {round} found no failures left to learn from, so the search is finished."
@@ -100,17 +130,25 @@ NO_MODEL = "No model is available to write improvements. Check the key used to w
 NO_CANDIDATES = "The model's suggestions changed the prompt's inputs, so none could be tested. Try again."
 NO_ROUND_CANDIDATES = "Round {round} produced no candidate that could be tested, so the search stopped here."
 NO_QUALITY = "None of the candidates could be fully judged, so there is no fair way to pick one. Score them again."
-NEXT_ROUND = "Round {round} is proven ({delta}). Starting round {next}…"
-STOPPED_UNPROVEN = "Round {round} was not proven, so the search stopped and no later round was built on it. {message}"
-KEPT = "{message} Final answer: the round {round} winner, kept after {rounds} rounds."
+NEXT_ROUND = "Round {round}: a candidate was better on validation. Starting round {next}…"
+NO_VALIDATED_WINNER = (
+    "No candidate was better on validation, so the test set was not used and the current prompt stays."
+)
+FINAL_TESTING = "Checking the final prompt once on the test set…"
+FINAL_ANSWER = " Final answer: the round {round} winner."
 QUICK_DROPPED = (
     "Dropped at the quick check: {quality:.0%} on {cases} cases, while the best scored {top:.0%}. "
     "It did not get the full test."
 )
 DOMINATED = "Another candidate was at least as good on quality, cost and length, and better on one of them."
 SIZING = (
-    "To see a {effect:.0%} difference with 80% confidence about {needed} held-back cases are needed; "
-    "there are {have}. {verdict}"
+    "To prove a gain of {effect:.0%} with {power:.0%} power, about {needed} test cases are needed; "
+    "the test set has {have}. {advice}"
+)
+SIZING_ENOUGH = "That is enough."
+SIZING_SHORT = (
+    "That is fewer than needed, so a real improvement may come out as \u201cNot enough data\u201d; "
+    "add test cases to be sure."
 )
 
 
@@ -131,8 +169,6 @@ class ImprovementPipeline:
         self._prompts = PromptService(session, self._registry, container.settings)
         self._specs = TaskSpecRepository(session)
         self._embedder = build_embedder(container.settings)
-        self._minimum = minimum_test_cases(container.settings, container.settings.analysis_min_effect)
-        self._compare_min = container.settings.analysis_min_cases
 
     # -- entry points ---------------------------------------------------------------------------------------------
 
@@ -157,13 +193,17 @@ class ImprovementPipeline:
     async def advance(self, experiment_id: uuid.UUID) -> None:
         candidate = await self._repo.candidate_for_experiment(experiment_id)
         if candidate is None:
+            look = await self._datasets.look_for_experiment(experiment_id)
+            row = await self._repo.session(look.session_id) if look and look.session_id else None
+            if row is not None and row.stage == SessionStage.FINAL_TEST:
+                await self._guarded(row.id, self._conclude(row))
             return
         row = await self._repo.session(candidate.session_id)
         assert row is not None
         session_id = row.id
         if candidate.holdout_experiment_id == experiment_id:
             if row.stage == SessionStage.CONFIRMING:
-                await self._guarded(session_id, self._conclude(row, candidate))
+                await self._guarded(session_id, self._select(row))
         elif candidate.quick_experiment_id == experiment_id:
             if row.stage == SessionStage.QUICK:
                 await self._guarded(session_id, self._after_quick(row))
@@ -180,6 +220,10 @@ class ImprovementPipeline:
         candidate = await self._repo.candidate_for_experiment(experiment_id)
         if candidate is not None:
             await self.fail(candidate.session_id, message)
+            return
+        look = await self._datasets.look_for_experiment(experiment_id)
+        if look is not None and look.session_id is not None:
+            await self.fail(look.session_id, message)
 
     async def _guarded(self, session_id: uuid.UUID, work: Coroutine[Any, Any, None]) -> None:
         """Any error ends the session as failed, with the reason shown on the Improve page, never as a silent hang.
@@ -209,6 +253,13 @@ class ImprovementPipeline:
 
     def _lease(self) -> Any:
         return deadline(utcnow(), self._settings.lease_seconds)
+
+    async def _plan(self, row: OptimizationSession) -> AnalysisPlan:
+        """The plan this session was sized with; a session from before plans existed gets the project's current one."""
+        stored = (row.summary or {}).get("analysis_plan")
+        if stored:
+            return AnalysisPlan.model_validate(stored)
+        return build_plan(self._settings, await resolved_min_effect(self._session, self._settings, row.project_id))
 
     async def _note(self, session_id: uuid.UUID, message: str) -> None:
         """What the session is doing right now, shown on the Improve page."""
@@ -250,7 +301,7 @@ class ImprovementPipeline:
             self._settings.cluster_examples_per_cluster,
         )
         if analysis.total == 0:
-            await self._finish_search(
+            await self._final_test(
                 row, NO_FAILURES if round_number == 1 else NO_FAILURES_LATER.format(round=round_number)
             )
             return
@@ -335,7 +386,7 @@ class ImprovementPipeline:
             if round_number == 1:
                 await self._finish(session_id, SessionStage.FAILED, NO_CANDIDATES)
             else:
-                await self._finish_search(row, NO_ROUND_CANDIDATES.format(round=round_number))
+                await self._final_test(row, NO_ROUND_CANDIDATES.format(round=round_number))
             return
         if row.quick_check and len(created) > self._settings.improve_survivors:
             await self._repo.update_session(session_id, {"stage": SessionStage.QUICK})
@@ -355,7 +406,10 @@ class ImprovementPipeline:
         holdout_cases = len({o.dataset_item_id for o in outcomes if items[o.dataset_item_id].split is Split.HOLDOUT})
         effect = row.target_effect or self._settings.improve_target_effect
         spread = spread_of(optimize)
-        needed = cases_needed(effect, spread, self._settings.analysis_alpha, self._settings.analysis_power)
+        min_effect = await resolved_min_effect(self._session, self._settings, baseline.project_id)
+        plan = build_plan(self._settings, min_effect, spread)
+        version = await self._datasets.approved_version(baseline.project_id, baseline.dataset_version_id)
+        needed = plan.planned_cases
         sample = quick_sample_size(
             len(optimize),
             effect,
@@ -366,12 +420,9 @@ class ImprovementPipeline:
             self._settings.analysis_power,
         )
         enough = holdout_cases >= needed
-        advice = (
-            "That is enough."
-            if enough
-            else "That is fewer than needed, so a real improvement may come out as 'not proven'; add test cases to be sure."  # noqa: E501
-        )
         summary = dict(row.summary or {})
+        summary["analysis_plan"] = plan.model_dump(mode="json")
+        summary["split_mode"] = (version.split_mode or SplitMode.TWO).value
         summary["sizing"] = {
             "target_effect": effect,
             "spread": round(spread, 3),
@@ -379,19 +430,26 @@ class ImprovementPipeline:
             "holdout_cases": holdout_cases,
             "enough": enough,
             "quick_sample": sample if row.quick_check else None,
-            "message": SIZING.format(effect=effect, needed=needed, have=holdout_cases, verdict=advice),
+            "message": SIZING.format(
+                effect=plan.min_effect,
+                power=plan.power,
+                needed=needed,
+                have=holdout_cases,
+                advice=SIZING_ENOUGH if enough else SIZING_SHORT,
+            ),
         }
         await self._repo.update_session(row.id, {"summary": summary})
         await self._session.commit()
 
     async def _history(self, session_id: uuid.UUID) -> list[dict[str, str]]:
-        """What earlier rounds tried and how it ended, so the writer does not repeat what failed."""
+        """What earlier rounds tried and how it ended, as the strategy and one fixed phrase. No score, count or
+        verdict text goes to the writer, so what it learns from cannot carry anything from validation or the test."""
         out = []
         for c in await self._repo.candidates(session_id):
             if c.outcome == CandidateOutcome.PENDING:
                 continue
-            reason = c.rejection_reason or (c.verdict or {}).get("message", "")
-            out.append({"strategy": c.strategy, "outcome": c.outcome.value.replace("_", " "), "reason": reason})
+            reason = Reason((c.verdict or {})["reason"]) if c.verdict else None
+            out.append({"strategy": c.strategy, "outcome": history_outcome(c.outcome, reason)})
         return out[-12:]
 
     async def _last_winner(self, session_id: uuid.UUID) -> PromptCandidate | None:
@@ -403,24 +461,30 @@ class ImprovementPipeline:
     async def _resume(self, row: OptimizationSession, baseline: Experiment) -> None:
         session_id = row.id
         current = [c for c in await self._repo.candidates(session_id) if c.round == row.current_round]
-        winner = next((c for c in current if c.is_winner and c.holdout_experiment_id), None)
-        if winner is not None:
-            holdout = (
-                await self._engine.experiment(winner.holdout_experiment_id) if winner.holdout_experiment_id else None
-            )
-            if holdout is not None and holdout.status.value == "completed":
-                await self._repo.update_session(session_id, {"stage": SessionStage.CONFIRMING})
-                await self._conclude(row, winner)
-                return
-            if holdout is not None and holdout.status.value not in ("cancelled", "failed"):
-                await self._repo.update_session(session_id, {"stage": SessionStage.CONFIRMING})
+        test_id = (row.summary or {}).get("test_experiment_id")
+        if test_id:
+            test = await self._engine.experiment(uuid.UUID(test_id))
+            if test is not None and test.status.value not in ("cancelled", "failed"):
+                await self._repo.update_session(session_id, {"stage": SessionStage.FINAL_TEST})
                 await self._session.commit()
+                if test.status.value == "completed":
+                    await self._conclude(row)
                 return
-            await self._repo.update_session(session_id, {"stage": SessionStage.CONFIRMING})
-            await self._session.commit()
-            await self._start_holdout(row, baseline, winner)
+            await self._final_test(row)
             return
         pending = [c for c in current if c.outcome == CandidateOutcome.PENDING]
+        finalists = self._finalists(current)
+        if finalists:
+            await self._repo.update_session(session_id, {"stage": SessionStage.CONFIRMING})
+            await self._session.commit()
+            _, scope = SELECTION[self._mode(row)]
+            if scope is not None:
+                await self._start_validation(row, baseline, finalists, scope, only_missing=True)
+            await self._select(row)
+            return
+        if not pending and any(c.is_winner for c in current):
+            await self._final_test(row)
+            return
         if row.quick_check and pending and any(c.quick_experiment_id and not c.optimize_experiment_id for c in pending):
             await self._repo.update_session(session_id, {"stage": SessionStage.QUICK})
             await self._session.commit()
@@ -446,12 +510,28 @@ class ImprovementPipeline:
         if await self._working(session_id, SessionStage.TESTING):
             await self._confirm_best(row)
 
+    async def _selection_run(self, candidate: PromptCandidate, scope: SplitScope | None) -> Experiment | None:
+        run_id = candidate.holdout_experiment_id if scope else candidate.optimize_experiment_id
+        return await self._engine.experiment(run_id) if run_id else None
+
+    def _mode(self, row: OptimizationSession) -> SplitMode:
+        return SplitMode((row.summary or {}).get("split_mode") or SplitMode.TWO)
+
+    def _finalists(self, current: list[PromptCandidate]) -> list[PromptCandidate]:
+        """This round's candidates still in the running on the first Pareto front."""
+        return [
+            c
+            for c in current
+            if c.outcome == CandidateOutcome.PENDING and c.metrics is not None and c.metrics.get("front") == 0
+        ]
+
     # -- quick check ----------------------------------------------------------------------------------------------
 
     async def _start_quick(
         self, row: OptimizationSession, baseline: Experiment, candidates: list[PromptCandidate]
     ) -> None:
         """Every candidate on the same small sample of optimize cases, to drop the clearly weak ones cheaply."""
+        plan = await self._plan(row)
         sizing = (row.summary or {}).get("sizing") or {}
         size = int(sizing.get("quick_sample") or self._settings.improve_quick_min_cases)
         for candidate in candidates:
@@ -465,6 +545,7 @@ class ImprovementPipeline:
                     await self._rerun(baseline, SplitScope.OPTIMIZE, f"{candidate.strategy} (quick)", row, size),
                     ExperimentOrigin.OPTIMIZATION,
                     candidate.prompt_version_id,
+                    analysis_plan=plan,
                 )
             except AppError as exc:
                 await self._session.rollback()
@@ -518,7 +599,7 @@ class ImprovementPipeline:
         assert baseline is not None
         survivors = [c for c, _, _ in scored if c.id in keep]
         if not survivors:
-            await self._finish_search(row, NO_QUALITY)
+            await self._final_test(row, NO_QUALITY)
             return
         await self._start_tests(row.id, baseline, survivors, row)
 
@@ -533,6 +614,7 @@ class ImprovementPipeline:
     ) -> None:
         """Test each candidate on the optimize split. A candidate that cannot be tested is set aside with the reason;
         if none can be, the session fails and says why (the candidates stay on the page)."""
+        plan = await self._plan(row)
         problems: list[str] = []
         for candidate in candidates:
             if not await self._working(session_id, SessionStage.TESTING):
@@ -545,6 +627,7 @@ class ImprovementPipeline:
                     await self._rerun(baseline, SplitScope.OPTIMIZE, candidate.strategy, row),
                     ExperimentOrigin.OPTIMIZATION,
                     candidate.prompt_version_id,
+                    analysis_plan=plan,
                 )
             except AppError as exc:
                 await self._session.rollback()
@@ -563,7 +646,6 @@ class ImprovementPipeline:
             await self._note(session_id, " ".join(problems))
 
     async def _confirm_best(self, row: OptimizationSession) -> None:
-        # only this round's candidates still in the running; set-aside and quick-dropped ones are not waited for
         candidates = [
             c
             for c in await self._repo.candidates(row.id)
@@ -601,9 +683,8 @@ class ImprovementPipeline:
             length = len((version.system_template or "") + (version.user_template or "")) if version else 0
             cost = float(await self._engine.mean_cost(e.id) or Decimal(0))
             points.append(Point(str(c.id), q, cost, length))
-        winner_key = pick_winner(points)
-        if winner_key is None:
-            await self._finish_search(row, NO_QUALITY)
+        if pick_winner(points) is None:
+            await self._final_test(row, NO_QUALITY)
             return
         rank = {key: index for index, front in enumerate(fronts(points)) for key in front}
         by_key = {p.key: p for p in points}
@@ -615,110 +696,199 @@ class ImprovementPipeline:
                 else None
             )
             values: dict[str, Any] = {"metrics": metrics}
-            if str(c.id) != winner_key:
-                values |= {"outcome": CandidateOutcome.NOT_BETTER}
-                if point and rank[point.key] > 0:
+            if not point or rank[point.key] > 0:
+                values["outcome"] = CandidateOutcome.NOT_BETTER
+                if point:
                     values["rejection_reason"] = DOMINATED
-            else:
-                values["is_winner"] = True
             await self._repo.update_candidate(c.id, values)
         await self._session.commit()
-        chosen = next(c for c in candidates if str(c.id) == winner_key)
-        await self._start_holdout(row, baseline, chosen)
+        current = [c for c in await self._repo.candidates(row.id) if c.round == row.current_round]
+        _, scope = SELECTION[self._mode(row)]
+        if scope is None:
+            await self._select(row)
+            return
+        await self._start_validation(row, baseline, self._finalists(current), scope)
 
-    async def _start_holdout(self, row: OptimizationSession, baseline: Experiment, chosen: PromptCandidate) -> None:
+    async def _start_validation(
+        self,
+        row: OptimizationSession,
+        baseline: Experiment,
+        finalists: list[PromptCandidate],
+        scope: SplitScope,
+        only_missing: bool = False,
+    ) -> None:
+        """Each finalist on the validation cases, the split a round is decided on. The test set is never touched."""
+        plan = await self._plan(row)
+        for candidate in finalists:
+            started = (
+                await self._engine.experiment(candidate.holdout_experiment_id)
+                if candidate.holdout_experiment_id
+                else None
+            )
+            if only_missing and started is not None and started.status.value not in ("cancelled", "failed"):
+                continue
+            experiment = await self._experiments.start(
+                baseline.project_id,
+                None,
+                await self._rerun(baseline, scope, f"{candidate.strategy} (validation)", row),
+                ExperimentOrigin.OPTIMIZATION,
+                candidate.prompt_version_id,
+                analysis_plan=plan,
+            )
+            await self._repo.update_candidate(candidate.id, {"holdout_experiment_id": experiment.id})
+            await self._session.commit()
+
+    async def _select(self, row: OptimizationSession) -> None:
+        """Choose the round's winner once every finalist's selection run has been scored: the largest gain that stays
+        significant after the Holm correction. The step is claimed in one update, so two workers never both do it."""
+        baseline = await self._engine.experiment(row.baseline_experiment_id) if row.baseline_experiment_id else None
+        assert baseline is not None
+        split, scope = SELECTION[self._mode(row)]
+        current = [c for c in await self._repo.candidates(row.id) if c.round == row.current_round]
+        finalists = self._finalists(current)
+        runs = {c.id: await self._selection_run(c, scope) for c in finalists}
+        if not finalists or any(e is None or e.status.value not in TERMINAL for e in runs.values()):
+            return
+        plan = await self._plan(row)
+        _, optimize, validate = await self._round_base(row, baseline)
+        entries = await selection_entries(
+            self._results,
+            self._datasets,
+            [(c, e) for c in finalists if (e := runs[c.id]) is not None],
+            validate if scope else optimize,
+            split,
+            self._settings,
+        )
+        winner_key = select_on_validation([(e.candidate_id, e.difference, e.p_value) for e in entries], plan.alpha)
+        winner = next((c for c in finalists if str(c.id) == winner_key), None)
+        again = winner is not None and row.current_round < row.round_limit
+        values: dict[str, Any] = {"stage": SessionStage.ANALYZING if again else SessionStage.FINAL_TEST}
+        if winner is not None and again:
+            values |= {
+                "message": NEXT_ROUND.format(round=row.current_round, next=row.current_round + 1),
+                "current_round": row.current_round + 1,
+                "round_prompt_id": winner.prompt_version_id,
+                "round_opt_exp_id": winner.optimize_experiment_id,
+                "round_hold_exp_id": winner.holdout_experiment_id,
+            }
+        if not await self._repo.update_session(row.id, values, stage_was=SessionStage.CONFIRMING):
+            return
+        for c in finalists:
+            chosen = c is winner
+            verdict = VerdictOut(
+                reason=Reason.SELECTED if chosen else Reason.NOT_SELECTED,
+                message=SELECTED_TEXT.format(count=len(finalists)) if chosen else NOT_SELECTED_TEXT,
+                minimum_cases=plan.planned_cases,
+                comparison=None,
+            )
+            result: dict[str, Any] = {
+                "outcome": CandidateOutcome.BETTER if chosen else CandidateOutcome.NOT_BETTER,
+                "verdict": verdict.model_dump(mode="json"),
+            }
+            if chosen:
+                result["is_winner"] = True
+            else:
+                result["rejection_reason"] = NOT_SELECTED_TEXT
+            await self._repo.update_candidate(c.id, result)
+        await self._session.commit()
+        if again:
+            self._jobs.enqueue(IMPROVE_JOB, session_id=str(row.id))
+            return
+        await self._final_test(row)
+
+    async def _final_test(self, row: OptimizationSession, message: str | None = None) -> None:
+        """The session's one look at the test set: only the last round winner runs there, against the original prompt.
+        The look is recorded with the run; a restarted final test moves it. With no winner nothing is run."""
+        winner = await self._last_winner(row.id)
+        if winner is None:
+            await self._finish(row.id, SessionStage.DONE, message or NO_VALIDATED_WINNER)
+            return
+        baseline = await self._engine.experiment(row.baseline_experiment_id) if row.baseline_experiment_id else None
+        assert baseline is not None
+        await self._note(row.id, FINAL_TESTING)
         experiment = await self._experiments.start(
             baseline.project_id,
             None,
-            await self._rerun(baseline, SplitScope.HOLDOUT, f"{chosen.strategy} (holdout)", row),
+            await self._rerun(baseline, SplitScope.HOLDOUT, f"{winner.strategy} (test)", row),
             ExperimentOrigin.OPTIMIZATION,
-            chosen.prompt_version_id,
+            winner.prompt_version_id,
+            analysis_plan=await self._plan(row),
         )
-        await self._repo.update_candidate(chosen.id, {"holdout_experiment_id": experiment.id})
+        summary = dict(row.summary or {})
+        await self._datasets.record_test_look(
+            baseline.project_id,
+            baseline.dataset_version_id,
+            experiment.id,
+            row.id,
+            LookPurpose.IMPROVE,
+            reused=bool((summary.get("test_set") or {}).get("reused")),
+        )
+        summary |= {"final_candidate_id": str(winner.id), "test_experiment_id": str(experiment.id)}
+        await self._repo.update_session(row.id, {"stage": SessionStage.FINAL_TEST, "summary": summary})
         await self._session.commit()
+        started = await self._engine.experiment(experiment.id)
+        if started is not None and started.status.value == "completed":
+            await self._conclude(row)
 
-    async def _prove(self, new: Experiment, old: Experiment) -> VerdictOut:
-        """The held-back comparison of two scored experiments, in plain words."""
+    async def _prove(
+        self, new: Experiment, old: Experiment, plan: AnalysisPlan, uses_before: int, lower_trust: bool
+    ) -> VerdictOut:
+        """The test-set comparison of two scored experiments, with its evidence, in plain words."""
         new_cases, new_judged = await split_results(self._results, self._datasets, new, Split.HOLDOUT)
         old_cases, old_judged = await split_results(self._results, self._datasets, old, Split.HOLDOUT)
         if not await self._results.same_scoring(new, old):
             return VerdictOut(
-                reason=Reason.DIFFERENT_JUDGE, message=DIFFERENT_JUDGE, minimum_cases=self._minimum, comparison=None
+                reason=Reason.DIFFERENT_JUDGE,
+                message=DIFFERENT_JUDGE,
+                minimum_cases=plan.planned_cases,
+                comparison=None,
             )
         if not (new_judged and old_judged):
-            return VerdictOut(reason=Reason.UNJUDGED, message=UNJUDGED, minimum_cases=self._minimum, comparison=None)
-        found = compare(new_cases, old_cases, seed=seed_for(new.id, old.id), min_cases=self._compare_min)
-        reason, message = verdict(found, self._minimum)
-        return VerdictOut(reason=reason, message=message, minimum_cases=self._minimum, comparison=comparison_out(found))
-
-    async def _conclude(self, row: OptimizationSession, candidate: PromptCandidate) -> None:
-        holdout = (
-            await self._engine.experiment(candidate.holdout_experiment_id) if candidate.holdout_experiment_id else None
-        )
-        baseline = await self._engine.experiment(row.baseline_experiment_id) if row.baseline_experiment_id else None
-        assert holdout is not None
-        assert baseline is not None
-        _, _, base_holdout = await self._round_base(row, baseline)
-        proof = await self._prove(holdout, base_holdout)
-        proven = proof.reason is Reason.PROVEN
-        outcome = CandidateOutcome.BETTER if proven else CandidateOutcome.NOT_BETTER
-        await self._repo.update_candidate(candidate.id, {"outcome": outcome, "verdict": proof.model_dump(mode="json")})
-        await self._session.commit()
-        if proven and row.current_round < row.round_limit:
-            delta = proof.comparison.difference if proof.comparison and proof.comparison.difference is not None else 0.0
-            await self._repo.update_session(
-                row.id,
-                {
-                    "stage": SessionStage.ANALYZING,
-                    "message": NEXT_ROUND.format(
-                        round=row.current_round, delta=f"{delta:+.0%}", next=row.current_round + 1
-                    ),
-                    "current_round": row.current_round + 1,
-                    "round_prompt_id": candidate.prompt_version_id,
-                    "round_opt_exp_id": candidate.optimize_experiment_id,
-                    "round_hold_exp_id": candidate.holdout_experiment_id,
-                },
+            return VerdictOut(
+                reason=Reason.UNJUDGED, message=UNJUDGED, minimum_cases=plan.planned_cases, comparison=None
             )
-            await self._session.commit()
-            self._jobs.enqueue(IMPROVE_JOB, session_id=str(row.id))
-            return
-        await self._finalize(row, baseline, proof, candidate if proven else None)
+        found = compare(
+            new_cases, old_cases, seed=seed_for(new.id, old.id), min_cases=self._settings.analysis_min_cases
+        )
+        evidence = decide(found, plan, uses_before, lower_trust)
+        reason, message = verdict_message(evidence)
+        return VerdictOut(
+            reason=reason,
+            message=message,
+            minimum_cases=plan.planned_cases,
+            comparison=comparison_out(found),
+            evidence=evidence,
+        )
 
-    async def _finalize(
-        self, row: OptimizationSession, baseline: Experiment, proof: VerdictOut, proven: PromptCandidate | None
-    ) -> None:
-        """The session's ending: its last proven winner is the answer; with several rounds that winner is also compared
-        with the very first prompt on the held-back cases."""
-        winner = proven or await self._last_winner(row.id)
+    async def _conclude(self, row: OptimizationSession) -> None:
+        """The final test has been scored: the verdict against the original prompt ends the session. The step is
+        claimed in one update, so a repeated delivery does nothing twice."""
         summary = dict(row.summary or {})
-        message = proof.message
-        if proven is None and row.current_round > 1:
-            message = STOPPED_UNPROVEN.format(round=row.current_round, message=proof.message)
-        if winner is not None:
-            await self._keep(summary, winner, baseline)
-            if proven is not None and row.current_round > 1:
-                message = KEPT.format(message=proof.message, round=winner.round, rounds=row.current_round)
-        await self._repo.update_session(row.id, {"summary": summary})
-        await self._finish(row.id, SessionStage.DONE, message)
-
-    async def _finish_search(self, row: OptimizationSession, message: str) -> None:
-        """The search ends without a new verdict (nothing left to learn, or nothing testable): the last proven winner,
-        if any, is still the answer."""
-        winner = await self._last_winner(row.id)
-        summary = dict(row.summary or {})
+        test = await self._engine.experiment(uuid.UUID(summary["test_experiment_id"]))
         baseline = await self._engine.experiment(row.baseline_experiment_id) if row.baseline_experiment_id else None
-        if winner is not None and baseline is not None:
-            await self._keep(summary, winner, baseline)
-        await self._repo.update_session(row.id, {"summary": summary})
-        await self._finish(row.id, SessionStage.DONE, message)
-
-    async def _keep(self, summary: dict[str, Any], winner: PromptCandidate, baseline: Experiment) -> None:
-        """Record the session's answer; a winner of a later round is also compared with the very first prompt."""
-        summary["final_candidate_id"] = str(winner.id)
-        if winner.round > 1 and winner.holdout_experiment_id:
-            holdout = await self._engine.experiment(winner.holdout_experiment_id)
-            if holdout is not None:
-                summary["versus_first"] = (await self._prove(holdout, baseline)).model_dump(mode="json")
+        assert test is not None
+        assert baseline is not None
+        look = await self._datasets.look_for_experiment(test.id)
+        assert look is not None
+        version = await self._datasets.approved_version(baseline.project_id, baseline.dataset_version_id)
+        proof = await self._prove(
+            test, baseline, await self._plan(row), look.uses_before, version.split_mode is SplitMode.TWO
+        )
+        summary["versus_first"] = proof.model_dump(mode="json")
+        summary["test_set"] = {
+            "dataset_version_id": str(baseline.dataset_version_id),
+            "uses_before": look.uses_before,
+            "reused": look.reused,
+        }
+        message = proof.message
+        final = next(
+            (c for c in await self._repo.candidates(row.id) if str(c.id) == summary["final_candidate_id"]), None
+        )
+        if final is not None and row.current_round > 1:
+            message += FINAL_ANSWER.format(round=final.round)
+        values = {"stage": SessionStage.DONE, "message": message, "summary": summary}
+        await self._repo.update_session(row.id, values, stage_was=SessionStage.FINAL_TEST)
+        await self._session.commit()
 
     # -- model calls ----------------------------------------------------------------------------------------------
 
