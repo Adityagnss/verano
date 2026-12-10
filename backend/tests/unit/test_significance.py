@@ -4,6 +4,7 @@ labels and their edge cases, determinism and symmetry, bounded work on huge runs
 (simulated comparisons with no true difference must rarely say "clear"; a real difference must be found).
 """
 
+import math
 import time
 from collections.abc import Mapping
 
@@ -11,7 +12,19 @@ import numpy as np
 import pytest
 
 from app.modules.evaluation import significance as sig
-from app.modules.evaluation.significance import CaseResult, Label, case_result, compare, mcnemar_exact, seed_for
+from app.modules.evaluation.significance import (
+    CaseResult,
+    Label,
+    achieved_power,
+    bootstrap_p_value,
+    case_result,
+    cohen_dz,
+    compare,
+    dz_from,
+    mcnemar_exact,
+    paired_differences,
+    seed_for,
+)
 
 
 def results(qualities: list[float], passed: list[bool] | None = None, prefix: str = "c") -> dict[str, CaseResult]:
@@ -208,3 +221,34 @@ def test_calibration_no_true_difference_is_rarely_called_clear(cases: int) -> No
 def test_calibration_a_real_difference_is_found() -> None:
     assert simulate(shift=0.2, runs=100, cases=50, seed=12) >= 98  # measured 100 of 100
     assert simulate(shift=0.2, runs=100, cases=20, seed=13) >= 90  # measured 97 of 100
+
+
+def test_the_bootstrap_p_value_is_small_for_a_real_gain_and_large_for_none() -> None:
+    gain = [0.1 + 0.02 * (i % 5 - 2) for i in range(30)]
+    balanced = [0.05 * (-1) ** i for i in range(30)]
+    assert bootstrap_p_value(gain, seed=1) < 0.001
+    assert bootstrap_p_value(balanced, seed=1) > 0.9
+    assert bootstrap_p_value(gain, seed=1) == bootstrap_p_value(gain, seed=1)
+    assert bootstrap_p_value([0.0] * 20, seed=1) == 1.0
+    assert bootstrap_p_value([0.4], seed=1) == 1.0
+
+
+def test_cohen_dz_and_achieved_power_match_hand_computed_values() -> None:
+    assert cohen_dz([0.1, 0.3]) == pytest.approx(0.2 / math.sqrt(0.02))
+    assert cohen_dz([0.2, 0.2, 0.2]) is None  # no spread: no effect size
+    assert cohen_dz([0.5]) is None
+    assert dz_from(0.1, 0.2) == pytest.approx(0.5)
+    assert dz_from(None, 0.2) is None
+    assert dz_from(0.1, 0.0) is None
+    assert achieved_power(100, 0.1, 0.25, 0.05) == pytest.approx(0.9793, abs=0.001)  # cdf(4 - 1.96)
+    assert achieved_power(40, 0.03, 0.2, 0.05) == pytest.approx(0.156, abs=0.001)  # cdf(0.9487 - 1.96)
+    assert achieved_power(1, 0.1, 0.25, 0.05) is None
+
+
+def test_the_spread_of_the_differences_comes_with_the_comparison_even_when_the_cases_are_too_few() -> None:
+    first, second = results([0.9, 0.5, 0.7, 0.3]), results([0.8, 0.5, 0.4, 0.3])
+    assert paired_differences(first, second) == pytest.approx([0.1, 0.0, 0.3, 0.0])
+    found = compare(first, second, seed=1)
+    assert found.label is Label.TOO_FEW
+    assert found.difference_spread == pytest.approx(float(np.std([0.1, 0.0, 0.3, 0.0], ddof=1)))
+    assert compare(results([0.5]), results([0.4]), seed=1).difference_spread is None
