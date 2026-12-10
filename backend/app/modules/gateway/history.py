@@ -1,4 +1,4 @@
-"""The project's LLM call history and its cost summary by purpose (read-only)."""
+"""The project's LLM call history and its cost summary by purpose, and the models providers reported (read-only)."""
 
 import uuid
 from decimal import Decimal
@@ -19,6 +19,9 @@ class CallHistoryService:
     async def calls(self, project_id: uuid.UUID, page: PageParams, purpose: CallPurpose | None) -> Page[LLMCallOut]:
         rows = await self._repo.page(project_id, page, purpose)
         return to_page([LLMCallOut.model_validate(row) for row in rows], page, lambda c: c.id)
+
+    async def reported_models(self, experiment_id: uuid.UUID, purpose: CallPurpose) -> list[str]:
+        return await self._repo.reported_models(experiment_id, purpose)
 
     async def cost_summary(self, project_id: uuid.UUID) -> CostSummary:
         rows = await self._repo.cost_by_purpose(project_id)

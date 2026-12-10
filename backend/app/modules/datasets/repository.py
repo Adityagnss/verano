@@ -9,7 +9,8 @@ import produce the same result instead of duplicates. Item reads and writes for 
 are always scoped to one dataset version, plus an optional filter or id list.
 Test-set looks are counted by shared test-case content: `count_overlapping_looks` counts the project's looks at any
 version whose test split shares a content hash with the given version's test split, in one query that uses the
-(dataset_version_id, content_hash) index.
+(dataset_version_id, content_hash) index. `versions_with_hash` and `hashes_and_splits` let a bundle import find a
+version that already holds exactly its cases.
 """
 
 import uuid
@@ -186,6 +187,26 @@ class DatasetRepository:
     async def set_splits(self, splits: dict[uuid.UUID, Split], hashes: dict[uuid.UUID, str]) -> None:
         rows = [{"id": item_id, "split": splits[item_id], "content_hash": hashes[item_id]} for item_id in splits]
         await self._session.execute(update(DatasetItem), rows)
+
+    async def versions_with_hash(self, project_id: uuid.UUID, content_hash: str) -> list[uuid.UUID]:
+        """Approved versions of any dataset kind in the project that hold a case with this hash, newest first."""
+        query = (
+            select(DatasetVersion.id)
+            .join(Dataset, Dataset.id == DatasetVersion.dataset_id)
+            .join(DatasetItem, DatasetItem.dataset_version_id == DatasetVersion.id)
+            .where(
+                Dataset.project_id == project_id,
+                DatasetVersion.status == DatasetVersionStatus.APPROVED,
+                DatasetItem.content_hash == content_hash,
+            )
+            .group_by(DatasetVersion.id)
+            .order_by(DatasetVersion.id.desc())
+        )
+        return list((await self._session.scalars(query)).all())
+
+    async def hashes_and_splits(self, version_id: uuid.UUID) -> list[tuple[str | None, Split | None]]:
+        query = select(DatasetItem.content_hash, DatasetItem.split).where(DatasetItem.dataset_version_id == version_id)
+        return [(content_hash, split) for content_hash, split in (await self._session.execute(query)).all()]
 
     async def project_id_of_version(self, version_id: uuid.UUID) -> uuid.UUID:
         query = (

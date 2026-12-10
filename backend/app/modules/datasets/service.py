@@ -23,6 +23,8 @@ final test keeps one look even when it is restarted. The use count is defined by
 version that copies looked-at cases is not fresh (`test_set_uses`).
 Latency budget: approving 1,000 cases takes under 3 s with the lexical embedder; with fastembed the embedder
 dominates.
+An imported bundle's cases become a separate frozen version (`create_frozen_version`), or an existing version that
+holds exactly those cases is reused (`version_with_cases`).
 Other modules use this service, never the dataset tables.
 """
 
@@ -99,6 +101,9 @@ SPLIT_RATIOS: dict[SplitMode, Callable[[Settings], dict[Split, float]]] = {
     SplitMode.THREE: lambda s: {Split.HOLDOUT: s.dataset_holdout_ratio, Split.VALIDATE: s.dataset_validate_ratio},
     SplitMode.TWO: lambda s: {Split.HOLDOUT: s.dataset_two_split_holdout_ratio},
 }
+
+
+REVIEW_OF_SOURCE = {ItemSource.GOLDEN: ReviewStatus.TRUSTED}
 
 
 @dataclass(frozen=True)
@@ -401,6 +406,64 @@ class DatasetService:
                 item["inputs"], item["expected_output"], item["rubric"], item["context"]
             )
         await self._repo.insert_items(items)
+        return version
+
+    async def version_with_cases(self, project_id: uuid.UUID, cases: list[tuple[str, Split]]) -> DatasetVersion | None:
+        """An approved version of the project that holds exactly these cases (content hash and split), if any."""
+        if not cases:
+            return None
+        wanted = sorted(cases)
+        for version_id in await self._repo.versions_with_hash(project_id, cases[0][0]):
+            held = await self._repo.hashes_and_splits(version_id)
+            pairs = sorted((h, s) for h, s in held if h is not None and s is not None)
+            if len(pairs) == len(held) and pairs == wanted:
+                return await self._version(project_id, version_id)
+        return None
+
+    async def create_frozen_version(
+        self,
+        project_id: uuid.UUID,
+        name: str,
+        kind: str,
+        rows: list[dict[str, Any]],
+        split_mode: SplitMode | None,
+        split_seed: int | None,
+        holdout_ratio: float | None,
+        validate_ratio: float | None,
+        evaluator_set_version_id: uuid.UUID,
+        principal: Principal | None,
+    ) -> DatasetVersion:
+        """A separate, approved dataset whose rows already carry their split and content hash (an imported bundle).
+        It never becomes the project's working draft."""
+        dataset = Dataset(project_id=project_id, name=name, kind=kind)
+        await self._repo.add(dataset)
+        version = DatasetVersion(
+            dataset_id=dataset.id,
+            version=1,
+            status=DatasetVersionStatus.APPROVED,
+            holdout_ratio=holdout_ratio,
+            validate_ratio=validate_ratio,
+            split_mode=split_mode,
+            split_seed=split_seed,
+            evaluator_set_version_id=evaluator_set_version_id,
+            approved_at=utcnow(),
+            approved_by=principal.user_id if principal else None,
+        )
+        await self._repo.add(version)
+        await self._repo.insert_items(
+            [
+                {
+                    "id": uuid7(),
+                    "dataset_version_id": version.id,
+                    "review_status": REVIEW_OF_SOURCE.get(row["source"], ReviewStatus.APPROVED),
+                    "tags": [],
+                    "extra": {},
+                    "position": position,
+                    **row,
+                }
+                for position, row in enumerate(rows)
+            ]
+        )
         return version
 
     async def test_set_uses(self, project_id: uuid.UUID, dataset_version_id: uuid.UUID) -> int:

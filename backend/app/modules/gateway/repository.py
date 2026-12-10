@@ -3,7 +3,8 @@ Gateway data access: writing call records and reading them back for cost trackin
 
 The gateway records each call in its own short transaction (see service), so a call's
 record survives even if the caller's transaction later rolls back: money spent is always
-visible. The cost summary is one grouped SQL aggregate, not a Python loop.
+visible. The cost summary is one grouped SQL aggregate, not a Python loop. The model ids providers reported for an
+experiment (read for its bundle) are one distinct query.
 """
 
 import uuid
@@ -43,6 +44,20 @@ class LLMCallRepository:
             LLMCall.project_id.in_(project_ids), LLMCall.started_at >= since
         )
         return Decimal(await self._session.scalar(query) or 0)
+
+    async def reported_models(self, experiment_id: uuid.UUID, purpose: CallPurpose) -> list[str]:
+        """The distinct model ids providers reported on an experiment's calls of one purpose, sorted."""
+        query = (
+            select(LLMCall.response_model)
+            .where(
+                LLMCall.experiment_id == experiment_id,
+                LLMCall.purpose == purpose,
+                LLMCall.response_model.is_not(None),
+            )
+            .distinct()
+            .order_by(LLMCall.response_model)
+        )
+        return [name for name in (await self._session.scalars(query)).all() if name is not None]
 
     async def cost_by_purpose(self, project_id: uuid.UUID) -> list[tuple[CallPurpose, int, Any, int]]:
         unknown = func.sum(case((LLMCall.cost.is_(None) & (LLMCall.status == "succeeded"), 1), else_=0))
