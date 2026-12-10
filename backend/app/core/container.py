@@ -3,10 +3,10 @@ Process-wide infrastructure container.
 
 Holds the objects that are expensive to create and safe to share: settings, the database
 engine, the Valkey pool, the pooled HTTP client for provider APIs, the security
-primitives, file storage, the live-progress hub and the background job queue (Celery in
-the API and workers, an inline queue in tests). The API lifespan and each worker build
-exactly one `Container` and close it on shutdown. Module `dependencies.py` files read it
-from `request.app.state.container` and assemble their services from it, so nothing opens
+primitives, file storage, the live-progress hub, the metrics sink (Valkey-backed, or a no-op when metrics
+are off) and the background job queue (Celery in the API and workers, an inline queue in tests). The API
+lifespan and each worker build exactly one `Container` and close it on shutdown. Module `dependencies.py`
+files read it from `request.app.state.container` and assemble their services from it, so nothing opens
 connections per request.
 """
 
@@ -20,6 +20,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.jobs import JobQueue
+from app.core.metrics import MetricsSink, build_metrics
 from app.core.progress import ProgressHub
 from app.core.security import AccessTokens, ApiTokenVerifier, Passwords, SecretBox
 from app.core.storage import Storage, build_storage
@@ -38,6 +39,7 @@ class Container:
     storage: Storage
     progress: ProgressHub
     jobs: JobQueue
+    metrics: MetricsSink
     api_tokens: ApiTokenVerifier | None = None
 
     @classmethod
@@ -54,6 +56,7 @@ class Container:
             storage=build_storage(settings),
             progress=ProgressHub(valkey, settings.progress_ttl_s),
             jobs=jobs,
+            metrics=build_metrics(settings, valkey),
         )
 
     async def close(self) -> None:

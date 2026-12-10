@@ -271,6 +271,15 @@ class Settings(BaseSettings):
     breaker_open_seconds: float = 30.0
     sse_poll_s: float = 1.0
     sse_idle_poll_s: float = 3.0
+    build_commit: str | None = None
+    bundle_max_bytes: int = 200_000_000
+    metrics_enabled: bool = True
+    metrics_path: str = "/metrics"
+    metrics_latency_buckets_s: list[float] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0]
+    metrics_first_result_ttl_s: int = 86_400
+    valkey_retry_attempts: int = 3
+    otel_traces_endpoint: str | None = None
+    otel_service_name: str = "verano"
 
     @model_validator(mode="after")
     def _production_is_locked_down(self) -> "Settings":

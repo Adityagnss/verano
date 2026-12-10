@@ -33,6 +33,9 @@ dependencies = [
     "jsonschema>=4",
     "numpy>=2.0",
     "opentelemetry-proto",
+    "prometheus-client>=0.21",
+    "opentelemetry-sdk>=1.45",
+    "opentelemetry-exporter-otlp-proto-http>=1.45",
 ]
 
 [dependency-groups]
