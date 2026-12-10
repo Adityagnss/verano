@@ -6,10 +6,13 @@ holdout comparison), and accept the winning candidate as the prompt's new versio
 The work itself runs as background jobs (`pipeline.py`). A candidate can only be accepted
 when it beat the current prompt on the holdout cases; accepting saves a new, normal prompt
 version (source `assistant`) with the candidate's templates, and closes the session.
+Improve start refuses a test set that was looked at before (`TestSetUsed`, ROAD_TO_TRUST 4.2) unless the caller
+chooses to reuse it; the session then records the use count, and a much-reused test set carries a warning.
 """
 
 import uuid
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +39,7 @@ from app.modules.assistant.schemas import (
     RoundOut,
     SessionStage,
     SizingOut,
+    TestSetUseOut,
     VerdictOut,
 )
 from app.modules.assistant.search import round_label
@@ -74,6 +78,12 @@ NEVER_SAVED = (
 NOT_BETTER = "Only a candidate that beat the current prompt on the holdout cases can be accepted."
 ACCEPTED = "Accepted improvement: {strategy}"
 TO_TEST = "Improvement to test: {strategy}"
+TEST_SET_USED = (
+    "This test set was looked at {uses} time(s) before, so it is not fresh. Add new cases and approve a new "
+    "version, or choose to reuse it: the best result is then \u201cBetter on a reused test set\u201d, never "
+    "\u201cProven better\u201d."
+)
+REUSE_WARNING = "This test set has been looked at {uses} times. Treat any gain on it as a hint, not a result."
 OUTCOME_RANK = {
     CandidateOutcome.ACCEPTED: 0,
     CandidateOutcome.BETTER: 1,
@@ -81,6 +91,10 @@ OUTCOME_RANK = {
     CandidateOutcome.PENDING: 3,
     CandidateOutcome.REJECTED: 4,
 }
+
+
+class TestSetUsed(Conflict):
+    code = "test_set_used"
 
 
 class ImprovementService:
@@ -129,6 +143,7 @@ class ImprovementService:
         target_effect: float | None = None,
         focus: str = "quality",
         focus_ref: uuid.UUID | None = None,
+        reuse_test_set: bool = False,
     ) -> ImprovementOut:
         experiment = await self._experiment(project.id, experiment_id)
         ready = await self.readiness(project, experiment_id)
@@ -140,6 +155,16 @@ class ImprovementService:
             raise ValidationFailed(NEEDS_BOTH_SPLITS)
         if not any(r.status.value == "completed" for r in await self._scores.runs(experiment.id)):
             raise Conflict(NOT_SCORED)
+        uses = await self._datasets.test_set_uses(project.id, experiment.dataset_version_id)
+        if uses > 0 and not reuse_test_set:
+            raise TestSetUsed(
+                TEST_SET_USED.format(uses=uses),
+                {
+                    "uses_before": uses,
+                    "warn_after": self._settings.test_set_reuse_warning_after,
+                    "dataset_version_id": str(experiment.dataset_version_id),
+                },
+            )
         if writer is not None:  # refused here, with the registry's message, if the key or model is gone
             await self._registry.call_target(project.id, writer.credential_id, writer.model)
         row = OptimizationSession(
@@ -160,6 +185,13 @@ class ImprovementService:
             round_prompt_id=experiment.prompt_version_id,
             round_opt_exp_id=experiment.id,
             round_hold_exp_id=experiment.id,
+            summary={
+                "test_set": {
+                    "dataset_version_id": str(experiment.dataset_version_id),
+                    "uses_before": uses,
+                    "reused": reuse_test_set,
+                }
+            },
         )
         await self._repo.add(row)
         await self._session.commit()
@@ -203,7 +235,16 @@ class ImprovementService:
             final_candidate_id=uuid.UUID(summary["final_candidate_id"]) if summary.get("final_candidate_id") else None,
             versus_first=VerdictOut.model_validate(summary["versus_first"]) if summary.get("versus_first") else None,
             paused_experiment_ids=await self._paused(row.id),
+            test_set=self._test_set(summary),
         )
+
+    def _test_set(self, summary: dict[str, Any]) -> TestSetUseOut | None:
+        used = summary.get("test_set")
+        if not used:
+            return None
+        uses = used["uses_before"]
+        warn = uses >= self._settings.test_set_reuse_warning_after
+        return TestSetUseOut(**used, warning=REUSE_WARNING.format(uses=uses) if warn else None)
 
     def _rounds(self, candidates: list[CandidateOut]) -> list[RoundOut]:
         """One line per round that reached the held-back test: who won and whether it was proven."""

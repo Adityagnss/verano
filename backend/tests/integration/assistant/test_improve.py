@@ -320,3 +320,32 @@ async def test_history_lists_improvements_and_a_candidate_is_saved_and_tested_in
     assert again.status_code == 200
     versions = (await client.get(f"{base}/prompts/{prompt['id']}/versions", headers=session.headers)).json()["items"]
     assert len(versions) == 2
+
+
+async def test_a_used_test_set_refuses_improve_unless_reuse_is_chosen(
+    client: httpx.AsyncClient, session: Session, jobs: InlineJobQueue
+) -> None:
+    base = f"/api/v1/projects/{session.project_id}"
+    models = await approved_project(client, session, jobs)
+    body = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}
+    ids = [
+        (await client.post(f"{base}/experiments", json=body, headers=session.headers)).json()["id"] for _ in range(2)
+    ]
+    await jobs.drain()
+    compared = await client.get(
+        f"{base}/experiments/{ids[0]}/compare", params={"against": ids[1]}, headers=session.headers
+    )
+    assert compared.status_code == 200, compared.text
+
+    refused = await client.post(f"{base}/improvements", json={"experiment_id": ids[0]}, headers=session.headers)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "test_set_used"
+    assert refused.json()["error"]["details"]["uses_before"] == 1
+
+    chosen = {"experiment_id": ids[0], "reuse_test_set": True}
+    started = await client.post(f"{base}/improvements", json=chosen, headers=session.headers)
+    assert started.status_code == 202, started.text
+    await jobs.drain()
+    shown = (await client.get(f"{base}/improvements/{started.json()['id']}", headers=session.headers)).json()
+    assert shown["test_set"]["reused"] is True
+    assert shown["test_set"]["uses_before"] == 1

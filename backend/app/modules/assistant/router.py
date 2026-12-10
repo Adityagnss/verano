@@ -50,6 +50,7 @@ async def start_improvement(
         quick_check=body.quick_check,
         budget_cap=body.budget_cap,
         target_effect=body.target_effect,
+        reuse_test_set=body.reuse_test_set,
     )
 
 
