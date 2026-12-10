@@ -38,7 +38,7 @@ export function useStartImprove(projectId: string) {
       call(() =>
         api.POST("/api/v1/projects/{project_id}/improvements", {
           params: path(projectId),
-          body: { experiment_id: experimentId, writer },
+          body: { experiment_id: experimentId, writer, reuse_test_set: false },
         }),
       ),
     onSettled: invalidate,
