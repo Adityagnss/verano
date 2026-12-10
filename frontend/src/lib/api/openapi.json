@@ -498,6 +498,62 @@
         "title": "AnalysisOut",
         "type": "object"
       },
+      "AnalysisPlan": {
+        "description": "What an experiment will measure and how it will be judged, written down before any answer is scored.",
+        "properties": {
+          "aggregation": {
+            "title": "Aggregation",
+            "type": "string"
+          },
+          "alpha": {
+            "title": "Alpha",
+            "type": "number"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "min_effect": {
+            "title": "Min Effect",
+            "type": "number"
+          },
+          "planned_cases": {
+            "title": "Planned Cases",
+            "type": "integer"
+          },
+          "power": {
+            "title": "Power",
+            "type": "number"
+          },
+          "spread": {
+            "title": "Spread",
+            "type": "number"
+          },
+          "spread_source": {
+            "enum": ["assumed", "measured"],
+            "title": "Spread Source",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "aggregation",
+          "min_effect",
+          "alpha",
+          "power",
+          "spread",
+          "spread_source",
+          "planned_cases"
+        ],
+        "title": "AnalysisPlan",
+        "type": "object"
+      },
       "AnswerDetail": {
         "properties": {
           "finish_reason": {
@@ -1837,6 +1893,25 @@
         },
         "required": ["inputs"],
         "title": "AppTestRequest",
+        "type": "object"
+      },
+      "ApproveRequest": {
+        "properties": {
+          "split_seed": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Seed"
+          }
+        },
+        "title": "ApproveRequest",
         "type": "object"
       },
       "AssignOut": {
@@ -4856,6 +4931,27 @@
             "title": "Item Count",
             "type": "integer"
           },
+          "near_duplicates_moved": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Near Duplicates Moved"
+          },
+          "split_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SplitMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "split_seed": {
             "anyOf": [
               {
@@ -4881,6 +4977,17 @@
               }
             ],
             "title": "Task Spec Id"
+          },
+          "validate_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validate Ratio"
           },
           "version": {
             "title": "Version",
@@ -5454,12 +5561,12 @@
       "EvidenceThresholdsOut": {
         "properties": {
           "clearly_better_min_cases": {
-            "description": "Judged cases needed before two prompts can be called clearly different.",
+            "description": "Judged cases needed before two results can be called clearly different (the floor of every analysis plan).",
             "title": "Clearly Better Min Cases",
             "type": "integer"
           },
           "proven_min_holdout": {
-            "description": "Held-back cases needed before an improvement can be called proven.",
+            "description": "Test-set cases the project's analysis plan needs before an improvement can be called proven.",
             "title": "Proven Min Holdout",
             "type": "integer"
           }
@@ -7273,6 +7380,11 @@
             ],
             "title": "Quick Check"
           },
+          "reuse_test_set": {
+            "default": false,
+            "title": "Reuse Test Set",
+            "type": "boolean"
+          },
           "rounds": {
             "anyOf": [
               {
@@ -7482,6 +7594,16 @@
           },
           "status": {
             "$ref": "#/components/schemas/OptimizationStatus"
+          },
+          "test_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestSetUseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "versus_first": {
             "anyOf": [
@@ -11055,6 +11177,10 @@
             "title": "Id",
             "type": "string"
           },
+          "min_effect": {
+            "title": "Min Effect",
+            "type": "number"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -11065,12 +11191,34 @@
             "type": "string"
           }
         },
-        "required": ["id", "organization_id", "name", "description", "created_by", "created_at"],
+        "required": [
+          "id",
+          "organization_id",
+          "name",
+          "description",
+          "created_by",
+          "created_at",
+          "min_effect"
+        ],
         "title": "ProjectOut",
         "type": "object"
       },
       "ProjectRename": {
         "properties": {
+          "min_effect": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The smallest quality gain worth proving for this project.",
+            "title": "Min Effect"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -11696,7 +11844,16 @@
       },
       "Reason": {
         "description": "Why a candidate is or is not proven better than the current prompt.",
-        "enum": ["proven", "worse", "not_proven", "too_few_cases", "different_judge", "unjudged"],
+        "enum": [
+          "proven",
+          "worse",
+          "not_proven",
+          "too_few_cases",
+          "different_judge",
+          "unjudged",
+          "selected",
+          "not_selected"
+        ],
         "title": "Reason",
         "type": "string"
       },
@@ -13357,7 +13514,7 @@
         "type": "object"
       },
       "SessionStage": {
-        "enum": ["analyzing", "testing", "quick", "confirming", "done", "failed", "stopped"],
+        "enum": ["analyzing", "testing", "quick", "confirming", "final_test", "done", "failed", "stopped"],
         "title": "SessionStage",
         "type": "string"
       },
@@ -13654,12 +13811,17 @@
         "type": "string"
       },
       "Split": {
-        "enum": ["optimize", "holdout"],
+        "enum": ["optimize", "validate", "holdout"],
         "title": "Split",
         "type": "string"
       },
+      "SplitMode": {
+        "enum": ["three", "two"],
+        "title": "SplitMode",
+        "type": "string"
+      },
       "SplitScope": {
-        "enum": ["all", "optimize", "holdout"],
+        "enum": ["all", "optimize", "validate", "holdout"],
         "title": "SplitScope",
         "type": "string"
       },
@@ -14222,6 +14384,37 @@
           "span_id"
         ],
         "title": "TestCaseRunOut",
+        "type": "object"
+      },
+      "TestSetUseOut": {
+        "properties": {
+          "dataset_version_id": {
+            "format": "uuid",
+            "title": "Dataset Version Id",
+            "type": "string"
+          },
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          },
+          "uses_before": {
+            "title": "Uses Before",
+            "type": "integer"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": ["dataset_version_id", "uses_before", "reused"],
+        "title": "TestSetUseOut",
         "type": "object"
       },
       "TokenCreate": {
@@ -15279,6 +15472,171 @@
         "title": "VariableMappingRequest",
         "type": "object"
       },
+      "VerdictEvidence": {
+        "description": "The verdict on one comparison with every number behind it, so the label can be checked.",
+        "properties": {
+          "achieved_power": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Achieved Power"
+          },
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "comparisons": {
+            "title": "Comparisons",
+            "type": "integer"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "effect_size_dz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect Size Dz"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "label": {
+            "$ref": "#/components/schemas/VerdictLabel"
+          },
+          "level": {
+            "title": "Level",
+            "type": "number"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "lower_trust": {
+            "title": "Lower Trust",
+            "type": "boolean"
+          },
+          "mcnemar_p": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcnemar P"
+          },
+          "min_effect": {
+            "title": "Min Effect",
+            "type": "number"
+          },
+          "more_cases_needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Cases Needed"
+          },
+          "pass_rate_difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate Difference"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/AnalysisPlan"
+          },
+          "planned_cases": {
+            "title": "Planned Cases",
+            "type": "integer"
+          },
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          },
+          "test_set_uses_before": {
+            "title": "Test Set Uses Before",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "difference",
+          "low",
+          "high",
+          "level",
+          "cases",
+          "planned_cases",
+          "more_cases_needed",
+          "effect_size_dz",
+          "pass_rate_difference",
+          "mcnemar_p",
+          "achieved_power",
+          "min_effect",
+          "test_set_uses_before",
+          "reused",
+          "lower_trust",
+          "comparisons",
+          "plan"
+        ],
+        "title": "VerdictEvidence",
+        "type": "object"
+      },
+      "VerdictLabel": {
+        "enum": [
+          "proven_better",
+          "better_on_reused_test_set",
+          "better_but_small",
+          "no_clear_difference",
+          "worse",
+          "not_enough_data"
+        ],
+        "title": "VerdictLabel",
+        "type": "string"
+      },
       "VerdictOut": {
         "description": "The evidence behind a candidate's outcome: the holdout comparison and the plain-words conclusion.",
         "properties": {
@@ -15286,6 +15644,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictEvidence"
               },
               {
                 "type": "null"
@@ -15389,6 +15757,16 @@
           },
           "comparison": {
             "$ref": "#/components/schemas/ComparisonOut"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "fixed": {
             "items": {
@@ -17614,6 +17992,7 @@
         "tags": ["projects"]
       },
       "patch": {
+        "description": "Renames the project and/or sets its smallest gain worth proving.",
         "operationId": "rename_project_api_v1_projects__project_id__patch",
         "parameters": [
           {
@@ -18810,6 +19189,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

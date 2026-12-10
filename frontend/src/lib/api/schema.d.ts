@@ -606,7 +606,10 @@ export interface paths {
         delete: operations["delete_project_api_v1_projects__project_id__delete"];
         options?: never;
         head?: never;
-        /** Rename Project */
+        /**
+         * Rename Project
+         * @description Renames the project and/or sets its smallest gain worth proving.
+         */
         patch: operations["rename_project_api_v1_projects__project_id__patch"];
         trace?: never;
     };
@@ -3562,6 +3565,37 @@ export interface components {
             groups: components["schemas"]["GroupStats"][];
             totals: components["schemas"]["Totals"];
         };
+        /**
+         * AnalysisPlan
+         * @description What an experiment will measure and how it will be judged, written down before any answer is scored.
+         */
+        AnalysisPlan: {
+            /** Aggregation */
+            aggregation: string;
+            /** Alpha */
+            alpha: number;
+            /** Metric */
+            metric: string;
+            /** Min Effect */
+            min_effect: number;
+            /** Planned Cases */
+            planned_cases: number;
+            /** Power */
+            power: number;
+            /** Spread */
+            spread: number;
+            /**
+             * Spread Source
+             * @enum {string}
+             */
+            spread_source: "assumed" | "measured";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
         /** AnswerDetail */
         AnswerDetail: {
             /** Finish Reason */
@@ -3947,6 +3981,11 @@ export interface components {
             inputs: {
                 [key: string]: unknown;
             };
+        };
+        /** ApproveRequest */
+        ApproveRequest: {
+            /** Split Seed */
+            split_seed?: number | null;
         };
         /** AssignOut */
         AssignOut: {
@@ -5008,11 +5047,16 @@ export interface components {
             id: string;
             /** Item Count */
             item_count: number;
+            /** Near Duplicates Moved */
+            near_duplicates_moved?: number | null;
+            split_mode?: components["schemas"]["SplitMode"] | null;
             /** Split Seed */
             split_seed: number | null;
             status: components["schemas"]["DatasetVersionStatus"];
             /** Task Spec Id */
             task_spec_id: string | null;
+            /** Validate Ratio */
+            validate_ratio?: number | null;
             /** Version */
             version: number;
             /** Warnings */
@@ -5269,12 +5313,12 @@ export interface components {
         EvidenceThresholdsOut: {
             /**
              * Clearly Better Min Cases
-             * @description Judged cases needed before two prompts can be called clearly different.
+             * @description Judged cases needed before two results can be called clearly different (the floor of every analysis plan).
              */
             clearly_better_min_cases: number;
             /**
              * Proven Min Holdout
-             * @description Held-back cases needed before an improvement can be called proven.
+             * @description Test-set cases the project's analysis plan needs before an improvement can be called proven.
              */
             proven_min_holdout: number;
         };
@@ -5971,6 +6015,11 @@ export interface components {
             population?: number | null;
             /** Quick Check */
             quick_check?: boolean | null;
+            /**
+             * Reuse Test Set
+             * @default false
+             */
+            reuse_test_set: boolean;
             /** Rounds */
             rounds?: number | null;
             /** Target Effect */
@@ -6050,6 +6099,7 @@ export interface components {
             /** Started Experiment Id */
             started_experiment_id?: string | null;
             status: components["schemas"]["OptimizationStatus"];
+            test_set?: components["schemas"]["TestSetUseOut"] | null;
             versus_first?: components["schemas"]["VerdictOut"] | null;
             /** Writer Model */
             writer_model?: string | null;
@@ -7404,6 +7454,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Min Effect */
+            min_effect: number;
             /** Name */
             name: string;
             /**
@@ -7414,6 +7466,11 @@ export interface components {
         };
         /** ProjectRename */
         ProjectRename: {
+            /**
+             * Min Effect
+             * @description The smallest quality gain worth proving for this project.
+             */
+            min_effect?: number | null;
             /** Name */
             name: string;
         };
@@ -7686,7 +7743,7 @@ export interface components {
          * @description Why a candidate is or is not proven better than the current prompt.
          * @enum {string}
          */
-        Reason: "proven" | "worse" | "not_proven" | "too_few_cases" | "different_judge" | "unjudged";
+        Reason: "proven" | "worse" | "not_proven" | "too_few_cases" | "different_judge" | "unjudged" | "selected" | "not_selected";
         /** RegenerateRequest */
         RegenerateRequest: {
             category: components["schemas"]["CaseCategory"];
@@ -8376,7 +8433,7 @@ export interface components {
          * SessionStage
          * @enum {string}
          */
-        SessionStage: "analyzing" | "testing" | "quick" | "confirming" | "done" | "failed" | "stopped";
+        SessionStage: "analyzing" | "testing" | "quick" | "confirming" | "final_test" | "done" | "failed" | "stopped";
         /** ShadowDecisionOut */
         ShadowDecisionOut: {
             /** Kind */
@@ -8487,12 +8544,17 @@ export interface components {
          * Split
          * @enum {string}
          */
-        Split: "optimize" | "holdout";
+        Split: "optimize" | "validate" | "holdout";
+        /**
+         * SplitMode
+         * @enum {string}
+         */
+        SplitMode: "three" | "two";
         /**
          * SplitScope
          * @enum {string}
          */
-        SplitScope: "all" | "optimize" | "holdout";
+        SplitScope: "all" | "optimize" | "validate" | "holdout";
         /** TaskSpec */
         TaskSpec: {
             /** Allowed Outputs */
@@ -8689,6 +8751,20 @@ export interface components {
             trace_id: string | null;
             /** Ttft Ms */
             ttft_ms: number | null;
+        };
+        /** TestSetUseOut */
+        TestSetUseOut: {
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Reused */
+            reused: boolean;
+            /** Uses Before */
+            uses_before: number;
+            /** Warning */
+            warning?: string | null;
         };
         /** TokenCreate */
         TokenCreate: {
@@ -9077,11 +9153,57 @@ export interface components {
             };
         };
         /**
+         * VerdictEvidence
+         * @description The verdict on one comparison with every number behind it, so the label can be checked.
+         */
+        VerdictEvidence: {
+            /** Achieved Power */
+            achieved_power: number | null;
+            /** Cases */
+            cases: number;
+            /** Comparisons */
+            comparisons: number;
+            /** Difference */
+            difference: number | null;
+            /** Effect Size Dz */
+            effect_size_dz: number | null;
+            /** High */
+            high: number | null;
+            label: components["schemas"]["VerdictLabel"];
+            /** Level */
+            level: number;
+            /** Low */
+            low: number | null;
+            /** Lower Trust */
+            lower_trust: boolean;
+            /** Mcnemar P */
+            mcnemar_p: number | null;
+            /** Min Effect */
+            min_effect: number;
+            /** More Cases Needed */
+            more_cases_needed: number | null;
+            /** Pass Rate Difference */
+            pass_rate_difference: number | null;
+            plan: components["schemas"]["AnalysisPlan"];
+            /** Planned Cases */
+            planned_cases: number;
+            /** Reused */
+            reused: boolean;
+            /** Test Set Uses Before */
+            test_set_uses_before: number;
+        };
+        /**
+         * VerdictLabel
+         * @enum {string}
+         */
+        VerdictLabel: "proven_better" | "better_on_reused_test_set" | "better_but_small" | "no_clear_difference" | "worse" | "not_enough_data";
+        /**
          * VerdictOut
          * @description The evidence behind a candidate's outcome: the holdout comparison and the plain-words conclusion.
          */
         VerdictOut: {
             comparison: components["schemas"]["ComparisonOut"] | null;
+            evidence?: components["schemas"]["VerdictEvidence"] | null;
             /** Message */
             message: string;
             /** Minimum Cases */
@@ -9123,6 +9245,7 @@ export interface components {
             /** Broken */
             broken: string[];
             comparison: components["schemas"]["ComparisonOut"];
+            evidence?: components["schemas"]["VerdictEvidence"] | null;
             /** Fixed */
             fixed: string[];
             /** Model */
@@ -11178,7 +11301,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
