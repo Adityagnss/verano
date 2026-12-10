@@ -22,6 +22,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+SCRUB_PII_HELP = (
+    "Remove emails, phone numbers and card numbers from the test cases this import writes. "
+    "Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII."
+)
+
 
 class InputFileKind(StrEnum):
     GOLDEN_SET = "golden_set"
@@ -161,6 +166,13 @@ class VariableMappingRequest(BaseModel):
     variables: dict[str, str] = Field(min_length=1)
     expected_output: str | None = None
     category: str | None = None
+    scrub_pii: bool | None = Field(default=None, description=SCRUB_PII_HELP)
+
+
+class ImportRequest(BaseModel):
+    """Options for writing a validated golden set into the test cases."""
+
+    scrub_pii: bool | None = Field(default=None, description=SCRUB_PII_HELP)
 
 
 class IssueKind(StrEnum):

@@ -17,6 +17,8 @@ from app.core.security import CurrentPrincipal
 from app.core.storage import CHUNK_BYTES
 from app.modules.datasets.dependencies import IngestServiceDep, UploadGuard
 from app.modules.datasets.schemas import (
+    SCRUB_PII_HELP,
+    ImportRequest,
     InputFileOut,
     MappingRequest,
     MappingSuggestion,
@@ -42,10 +44,11 @@ async def upload_file(
     service: IngestServiceDep,
     file: Annotated[UploadFile, File()],
     purpose: Annotated[UploadPurpose, Form()],
+    scrub_pii: Annotated[bool | None, Form(description=SCRUB_PII_HELP)] = None,
 ) -> InputFileOut:
     filename = file.filename or "upload"
     content_type = file.content_type or "application/octet-stream"
-    return await service.upload(project, principal, purpose, filename, content_type, _chunks(file))
+    return await service.upload(project, principal, purpose, filename, content_type, _chunks(file), scrub_pii)
 
 
 @router.get("")
@@ -95,5 +98,7 @@ async def set_variables(
 
 
 @router.post(f"{FILE}/import")
-async def import_file(file_id: uuid.UUID, project: ProjectScope, service: IngestServiceDep) -> InputFileOut:
-    return await service.start_import(project, file_id)
+async def import_file(
+    file_id: uuid.UUID, project: ProjectScope, service: IngestServiceDep, body: ImportRequest | None = None
+) -> InputFileOut:
+    return await service.start_import(project, file_id, body or ImportRequest())

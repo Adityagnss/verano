@@ -35,6 +35,7 @@ from app.modules.datasets.repository import DatasetRepository
 from app.modules.datasets.schemas import (
     FileFormat,
     FileProfile,
+    ImportRequest,
     InputFileKind,
     InputFileOut,
     InputFileStatus,
@@ -53,6 +54,7 @@ NOT_READY = "This file isn't ready for that yet (it is {status})."
 MAPPING_INVALID = "The column mapping needs a few fixes before the entries can be checked."
 NOT_INPUT_TABLE = "Only a table of inputs can be mapped to variables."
 FILENAME_MAX = 500
+CASE_WRITING_JOBS = frozenset({"datasets.attach_file", "datasets.attach_rows"})
 TERMINAL = {
     InputFileStatus.READY: "profile",
     InputFileStatus.VALIDATED: "validate",
@@ -131,6 +133,7 @@ class FileIngestService:
         filename: str,
         content_type: str,
         chunks: AsyncIterator[bytes],
+        scrub_pii: bool | None = None,
     ) -> InputFileOut:
         detected = self.formats.detect(filename)
         if detected is None:
@@ -159,8 +162,13 @@ class FileIngestService:
         )
         await self._repo.add(row)
         await self._session.commit()
-        self._jobs.enqueue(JOB_FOR_PURPOSE[purpose], file_id=str(file_id))
+        job = JOB_FOR_PURPOSE[purpose]
+        options = {"scrub_pii": self._scrub(scrub_pii)} if job in CASE_WRITING_JOBS else {}
+        self._jobs.enqueue(job, file_id=str(file_id), **options)
         return file_out(row)
+
+    def _scrub(self, requested: bool | None) -> bool:
+        return self._settings.dataset_import_scrub_pii if requested is None else requested
 
     async def _check_signature(self, key: str, prefix: str, spec: FormatSpec) -> None:
         try:
@@ -235,14 +243,14 @@ class FileIngestService:
         }
         await self._repo.update_file(row.id, values)
         await self._session.commit()
-        self._jobs.enqueue("datasets.attach_rows", file_id=str(row.id))
+        self._jobs.enqueue("datasets.attach_rows", file_id=str(row.id), scrub_pii=self._scrub(body.scrub_pii))
         return file_out(await self._file(row.id))
 
-    async def start_import(self, project: ProjectOut, file_id: uuid.UUID) -> InputFileOut:
+    async def start_import(self, project: ProjectOut, file_id: uuid.UUID, body: ImportRequest) -> InputFileOut:
         row = await self._require(file_id, project.id, {InputFileStatus.VALIDATED, InputFileStatus.IMPORTED})
         await self._repo.update_file(row.id, {"status": InputFileStatus.IMPORTING})
         await self._session.commit()
-        self._jobs.enqueue("datasets.import_file", file_id=str(row.id))
+        self._jobs.enqueue("datasets.import_file", file_id=str(row.id), scrub_pii=self._scrub(body.scrub_pii))
         return file_out(await self._file(row.id))
 
     async def progress(self, project: ProjectOut, file_id: uuid.UUID) -> AsyncIterator[ProgressEvent | None]:
