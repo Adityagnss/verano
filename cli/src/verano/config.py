@@ -2,7 +2,9 @@
 Where the CLI keeps its sign-in and which server it talks to.
 
 `VERANO_URL` and `VERANO_API_TOKEN` win over the saved file, so CI needs no login step. The
-file holds a personal API token and is written readable by its owner only.
+file holds a personal API token and is written readable by its owner only. When no address is
+given, `verano init` looks for a server in this order: `--url`, `VERANO_URL`, the address in
+the saved file, then the usual local ones.
 """
 
 import json
@@ -16,6 +18,8 @@ from pathlib import Path
 from verano.errors import CliError
 
 DEFAULT_URL = "http://localhost:8080"
+SERVER_CANDIDATES: tuple[str, ...] = ("http://localhost:8080", "http://127.0.0.1:8080")
+PROBE_TIMEOUT_S = 2.0
 API_PREFIX = "/api/v1"
 ENV_URL = "VERANO_URL"
 ENV_TOKEN = "VERANO_API_TOKEN"
@@ -78,6 +82,14 @@ def load_credentials(env: Mapping[str, str] | None = None) -> Credentials | None
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise CliError(f"The saved sign-in at {path} can't be read.", "Run `verano login` again.") from exc
+
+
+def saved_url(env: Mapping[str, str] | None = None) -> str | None:
+    """The server of the saved sign-in file, whatever the environment says; None when there is none."""
+    try:
+        return normalize_url(json.loads(credentials_path(env).read_text())["url"])
+    except (OSError, ValueError, KeyError, TypeError, CliError):
+        return None
 
 
 def save_credentials(credentials: Credentials, env: Mapping[str, str] | None = None) -> Path:

@@ -21,10 +21,10 @@ uv tool install ./cli         # from a clone of this repository, today
 ## The two minutes
 
 ```bash
-verano login          # your Verano email and password; saves a personal token on this machine
 cd my-app
-verano init           # scans the code (Python, TypeScript, JavaScript and eight more languages)
-                      #   and writes verano.yaml. Look for TODO and fill them in.
+verano init           # signs you in through the browser if needed, scans the code (Python,
+                      #   TypeScript, JavaScript and eight more languages) and writes
+                      #   verano.yaml. Look for TODO and fill them in.
 verano validate       # checks the file and shows what push would set up
 verano push --dry-run # what would be created on your server; nothing changes
 verano push           # creates the project, adds your key, picks the models, uploads your examples
@@ -42,7 +42,7 @@ A complete, runnable example is in [`examples/support-triage`](../examples/suppo
 | `verano logout` | Revokes the saved token and deletes it from this machine. |
 | `verano whoami` | Who you are, which server, and where the sign-in comes from. |
 | `verano token create --name ci` | A token for CI, printed once on its own line. `--read-only` can look and fetch prompts but change nothing; `-p <project>` limits it to one project; `--days` or `--never-expires` set its life. `list` and `revoke` manage them. |
-| `verano init [folder]` | Scans the code and writes `verano.yaml`. `--print` shows it instead; `--yes` takes everything that can be tested; `--force` replaces an existing file. |
+| `verano init [folder]` | Signs you in through the browser if you aren't yet (the server comes from `--url`, `VERANO_URL`, your last server, then http://localhost:8080), then scans the code and writes `verano.yaml`. `--no-connect` skips signing in, `--no-browser` prints the link instead of opening it; `--print`, `--yes`, `--force` as before. |
 | `verano validate` | Checks `verano.yaml` with line numbers and "did you mean" hints. Sends nothing. |
 | `verano push [name]` | Makes Verano match the file: project, keys, models, prompt, test cases. Safe to repeat. `--dry-run`, `--no-data`, `--replace-draft`, `--label staging` (point a label at the pushed version), `--prune` (delete prompts an earlier push made that the file no longer lists). A changed key is rotated in Verano. |
 | `verano run [name]` | Runs each prompt on its test cases. `--yes` skips the question, `--max-cost 2` refuses a dearer run, `--json` prints one JSON document (each model carries `vs_best`, its comparison with the best model), `--ci` is for pipelines, `--baseline <run id>` compares with one chosen earlier run, `--markdown-file results.md` also writes the results table, `--security` also runs the approved security pack and gates on it (`--security-min 0.8`). |
@@ -117,10 +117,19 @@ compares with the last completed run of the same models and settings on the same
 
 | When | What is sent, and where |
 |------|-------------------------|
-| `init`, `validate` | Nothing. |
+| `init` scan, `validate` | Nothing. |
+| `init` sign-in (only when you are not signed in) | A request for a sign-in code to your Verano server; you approve it in the browser, and the token comes back to this machine. No password is typed in the terminal. |
 | `login`, `token create` | Your email and password, once, to your Verano server. |
 | `push` | Prompt text, task, test cases and the provider keys named under `keys:`, to your Verano server only. The CLI never prints or saves a key. |
 | `run` | A request to start the run. The model calls are made by your Verano server. |
+
+## How `init` signs you in
+
+When you are not signed in, `init` looks for your server in this order: `--url`, `VERANO_URL`, the server of your last sign-in, then http://localhost:8080.
+It asks that server for a sign-in code, shows it in the terminal and opens the page where you approve it.
+Approve only if the code on the page is the same as the one in your terminal.
+The token is saved the way `verano login` saves it, and a sign-in that fails never stops the scan.
+The code expires after `VERANO_CLI_AUTH_REQUEST_TTL_S` seconds.
 
 ## How `init` reads your code
 
@@ -154,6 +163,7 @@ elsewhere) instead of guessing. Prompts kept in text files, and unusual framewor
 | You see | Do this |
 |---------|---------|
 | `Can't reach Verano at ...` | Start it (`make up`), or pass `--url` / set `VERANO_URL` to the address you open in the browser. |
+| `No Verano server answered at ...` | Start it (`make up`), or run `verano init --url <the address you open in the browser>`. |
 | `doesn't look like a Verano server` | The address is a web page, not Verano's. Use the one from the browser. |
 | `The environment variable OPENAI_API_KEY ... is not set` | `export` it, or remove that line under `keys:`. |
 | `No model called ...` | Add that provider's key under `keys:`; the message lists the models that exist. |

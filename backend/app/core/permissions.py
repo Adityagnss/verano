@@ -107,6 +107,8 @@ RULES: tuple[Rule, ...] = (
     _rule("*", "/auth/refresh", None),
     _rule("GET", "/auth/oidc/*", None),
     _rule("POST", "/auth/verify-email", None),
+    _rule("POST", "/auth/cli-requests", None),
+    _rule("POST", "/auth/cli-requests/token", None),
     _rule("GET", "/auth/invites/{token}", None),
     # your own account
     _rule("GET", "/auth/*", Action.ACCOUNT_READ),

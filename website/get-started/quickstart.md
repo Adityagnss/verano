@@ -45,8 +45,10 @@ The command-line tool finds the prompts in your code and sets a project up for y
 
 ```bash
 uv tool install ./cli      # from the clone, today
-verano login && verano init && verano push && verano run
+verano init && verano push && verano run   # init signs you in through the browser
 ```
+
+`verano init` finds your server (`VERANO_URL`, the last one you used, or http://localhost:8080), opens the browser so you approve a token, and writes `verano.yaml`.
 
 See [the command line](/reference/cli) for every command.
 

@@ -87,11 +87,23 @@ def init_command(
     force: Annotated[bool, typer.Option("--force", help="Replace an existing verano.yaml.")] = False,
     print_only: Annotated[bool, typer.Option("--print", help="Show the file instead of writing it.")] = False,
     include_tests: Annotated[bool, typer.Option("--include-tests", help="Also read test folders.")] = False,
+    url: Url = None,
+    connect: Annotated[
+        bool | None,
+        typer.Option(
+            "--connect/--no-connect",
+            help="Sign in through the browser if needed (default: only when run in a terminal).",
+        ),
+    ] = None,
+    no_browser: Annotated[
+        bool, typer.Option("--no-browser", help="Print the sign-in link instead of opening the browser.")
+    ] = False,
 ) -> None:
-    """Scan your code for prompts and write a verano.yaml. Nothing is sent anywhere."""
+    """Sign in through the browser if needed, scan your code for prompts and write a verano.yaml.
+    The scan sends nothing anywhere."""
     from verano import init
 
-    init.run(path, output, yes, force, print_only, include_tests)
+    init.run(path, output, yes, force, print_only, include_tests, url, connect, not no_browser)
 
 
 @app.command("validate")

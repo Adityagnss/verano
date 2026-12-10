@@ -14,5 +14,14 @@ export const AUTH_COPY = {
   signingUp: "Creating account…",
   toSignUp: "New here? Create an account",
   toSignIn: "Already have an account? Sign in",
+  cliTitle: "Sign in the command line",
+  cliSubtitle: "Approve only if you just ran verano init in your terminal and it shows this same code.",
+  cliCode: "Code from your terminal",
+  cliCodeHint: "Eight letters, for example BCDF-GHJK.",
+  cliApprove: "Approve",
+  cliApproving: "Approving…",
+  cliInvalid: "That code doesn't look right. Copy it from your terminal.",
+  cliDone: (name: string) =>
+    `Approved. The token "${name}" is on its way to your terminal. You can close this page.`,
   signupClosed: "Sign-up is turned off on this server. Ask its administrator for an account.",
 }

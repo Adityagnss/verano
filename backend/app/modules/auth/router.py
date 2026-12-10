@@ -20,12 +20,17 @@ from app.core.config import Settings
 from app.core.container import SettingsDep
 from app.core.errors import AppError
 from app.core.security import CurrentPrincipal
-from app.modules.auth.dependencies import AuthServiceDep, OidcServiceDep
+from app.modules.auth.dependencies import AuthServiceDep, CliRequestServiceDep, OidcServiceDep
 from app.modules.auth.schemas import (
     ApiTokenCreate,
     ApiTokenCreated,
     ApiTokenOut,
     AuthConfigOut,
+    CliApprovalOut,
+    CliRequestCreate,
+    CliRequestOut,
+    CliTokenOut,
+    CliTokenRequest,
     InvitePreview,
     LoginRequest,
     MeOut,
@@ -149,6 +154,25 @@ async def preview_invite(token: str, service: AuthServiceDep) -> InvitePreview:
 async def accept_invite(token: str, principal: CurrentPrincipal, service: AuthServiceDep) -> OrganizationOut:
     organization_id = await service.members.accept(principal, token)
     return next(o for o in await service.organizations(principal.user_id) if o.id == organization_id)
+
+
+@router.post("/cli-requests", status_code=status.HTTP_201_CREATED)
+async def start_cli_request(body: CliRequestCreate, ip: ClientIP, service: CliRequestServiceDep) -> CliRequestOut:
+    """The command line asks for a sign-in code to show you; you approve it in the browser."""
+    return await service.start(body, ip)
+
+
+@router.post("/cli-requests/token")
+async def poll_cli_request(body: CliTokenRequest, service: CliRequestServiceDep) -> CliTokenOut:
+    """The command line asks whether its code was approved yet. The token is handed out once."""
+    return await service.poll(body)
+
+
+@router.post("/cli-requests/{user_code}/approve")
+async def approve_cli_request(
+    user_code: str, principal: CurrentPrincipal, service: CliRequestServiceDep
+) -> CliApprovalOut:
+    return await service.approve(principal, user_code)
 
 
 @router.get("/me")

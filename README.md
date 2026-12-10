@@ -190,13 +190,13 @@ The command line is not on PyPI yet, so install it from a clone:
 
 ```bash
 uv tool install ./cli      # or: pipx install ./cli
-verano login && verano init && verano push && verano run
+verano init && verano push && verano run   # init signs you in through the browser
 ```
 
 | Command | What it does |
 |---|---|
 | `verano login` | Sign in and save a token on this machine |
-| `verano init` | Find the prompts in your code and write `verano.yaml` |
+| `verano init` | Sign in through the browser if needed, find the prompts in your code and write `verano.yaml` |
 | `verano validate` | Check `verano.yaml`. Sends nothing |
 | `verano push` | Make Verano match the file: project, keys, models, prompt, test cases |
 | `verano run` | Run the tests. Shows the cost first |
