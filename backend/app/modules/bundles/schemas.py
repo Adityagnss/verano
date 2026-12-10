@@ -4,6 +4,7 @@ gives back. A bundle holds the dataset version with a content hash and a split f
 models with their settings and the model each provider reported, the checks and the judge, the seeds, the analysis
 plan, the test-set use count, Verano's version and commit, and the results. It never holds keys or credential ids:
 a bundle is rerun on whatever models the importing project has. Case data may be left out, and only the hashes stay.
+The dataset also carries the Task Spec the cases were made for, because scoring a rerun needs it.
 """
 
 import uuid
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.modules.datasets.schemas import ItemSource, Split, SplitMode
 from app.modules.engine.schemas import ExperimentOrigin, ExperimentStatus, SplitScope
 from app.modules.evaluation.schemas import AnalysisPlan, EvaluatorConfigIn, ModelMetricsOut, VerdictEvidence
+from app.modules.generator.schemas import TaskSpec
 
 
 class VeranoInfo(BaseModel):
@@ -60,6 +62,7 @@ class BundleDataset(BaseModel):
     validate_ratio: float | None
     cases_included: bool
     cases: list[BundleCase]
+    task_spec: TaskSpec | None = None
 
 
 class BundlePrompt(BaseModel):

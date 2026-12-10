@@ -432,6 +432,7 @@ class DatasetService:
         validate_ratio: float | None,
         evaluator_set_version_id: uuid.UUID,
         principal: Principal | None,
+        task_spec_id: uuid.UUID | None = None,
     ) -> DatasetVersion:
         """A separate, approved dataset whose rows already carry their split and content hash (an imported bundle).
         It never becomes the project's working draft."""
@@ -445,6 +446,7 @@ class DatasetService:
             validate_ratio=validate_ratio,
             split_mode=split_mode,
             split_seed=split_seed,
+            task_spec_id=task_spec_id,
             evaluator_set_version_id=evaluator_set_version_id,
             approved_at=utcnow(),
             approved_by=principal.user_id if principal else None,

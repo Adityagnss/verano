@@ -45,6 +45,23 @@ def mismatched_cases(cases: Sequence[BundleCase]) -> list[uuid.UUID]:
     ]
 
 
+def frozen_rows(cases: Sequence[BundleCase]) -> list[dict[str, Any]]:
+    """The cases that carry their data, as dataset rows with the split and a recomputed fingerprint."""
+    return [
+        {
+            **case.data.model_dump(),
+            "category": case.category,
+            "source": case.source,
+            "split": case.split,
+            "content_hash": case_content_hash(
+                case.data.inputs, case.data.expected_output, case.data.rubric, case.data.context
+            ),
+        }
+        for case in cases
+        if case.data is not None
+    ]
+
+
 def case_pairs(cases: Sequence[BundleCase]) -> list[tuple[str, Split]]:
     return sorted((case.content_hash, case.split) for case in cases)
 
