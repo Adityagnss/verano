@@ -245,6 +245,10 @@ CASES: dict[str, Case] = {
     ),
     "POST /api/v1/projects/{project_id}/experiments/{experiment_id}/judge/try/estimate": Case(Kind.PROJECT),
     "POST /api/v1/projects/{project_id}/experiments/{experiment_id}/judge/try": Case(Kind.PROJECT),
+    "GET /api/v1/projects/{project_id}/experiments/{experiment_id}/bundle": Case(
+        Kind.PROJECT, child={"experiment_id": "experiment", "against": "unknown"}
+    ),
+    "POST /api/v1/projects/{project_id}/bundles": Case(Kind.PROJECT),
     "GET /api/v1/projects/{project_id}/evaluator-set-versions/{version_id}": Case(
         Kind.PROJECT, child={"version_id": "evaluator_set_version"}
     ),

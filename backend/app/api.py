@@ -12,6 +12,7 @@ from app.modules.assistant.router import router as improve_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.members_router import router as members_router
 from app.modules.auth.router import router as auth_router
+from app.modules.bundles.router import router as bundles_router
 from app.modules.datasets.review_router import router as review_router
 from app.modules.datasets.router import router as datasets_router
 from app.modules.documents.router import router as documents_router
@@ -61,6 +62,7 @@ for module_router in (
     engine_router,
     planner_router,
     results_router,
+    bundles_router,
     evaluators_router,
     checks_router,
     judging_router,

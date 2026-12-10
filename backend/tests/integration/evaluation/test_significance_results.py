@@ -148,3 +148,31 @@ async def test_a_version_comparison_carries_verdict_evidence_with_its_plan(
     assert evidence["more_cases_needed"] == planned - 3
     assert evidence["plan"]["planned_cases"] == planned
     assert evidence["plan"]["min_effect"] == settings.analysis_min_effect
+
+
+async def test_comparing_on_the_test_split_records_one_look_and_the_next_comparison_counts_it(
+    client: httpx.AsyncClient, session: Session, jobs: InlineJobQueue
+) -> None:
+    models = await approved_project(client, session, jobs)
+    run = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}
+    ids = [
+        (await client.post(f"{base(session)}/experiments", json=run, headers=session.headers)).json()["id"]
+        for _ in range(4)
+    ]
+    await jobs.drain()
+
+    async def evidence(current: str, against: str) -> dict[str, Any]:
+        found = await client.get(
+            f"{base(session)}/experiments/{current}/compare", params={"against": against}, headers=session.headers
+        )
+        assert found.status_code == 200, found.text
+        body: dict[str, Any] = found.json()["models"][0]["evidence"]
+        return body
+
+    first = await evidence(ids[0], ids[1])
+    again = await evidence(ids[0], ids[1])
+    second = await evidence(ids[2], ids[3])
+
+    assert (first["test_set_uses_before"], again["test_set_uses_before"]) == (0, 0)
+    assert second["test_set_uses_before"] == 1
+    assert second["lower_trust"] is True
