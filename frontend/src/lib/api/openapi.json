@@ -2388,6 +2388,596 @@
         "title": "BulkReview",
         "type": "object"
       },
+      "BundleCase": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ItemSource"
+          },
+          "split": {
+            "$ref": "#/components/schemas/Split"
+          }
+        },
+        "required": ["id", "content_hash", "split", "category", "source", "data"],
+        "title": "BundleCase",
+        "type": "object"
+      },
+      "BundleCaseResult": {
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "model_profile_id": {
+            "format": "uuid",
+            "title": "Model Profile Id",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "number"
+          }
+        },
+        "required": ["case_id", "model_profile_id", "quality", "passed"],
+        "title": "BundleCaseResult",
+        "type": "object"
+      },
+      "BundleDataset": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/BundleCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "cases_included": {
+            "title": "Cases Included",
+            "type": "boolean"
+          },
+          "dataset_version_id": {
+            "format": "uuid",
+            "title": "Dataset Version Id",
+            "type": "string"
+          },
+          "holdout_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Ratio"
+          },
+          "split_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SplitMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "split_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Seed"
+          },
+          "task_spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validate_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validate Ratio"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset_version_id",
+          "version",
+          "split_mode",
+          "split_seed",
+          "holdout_ratio",
+          "validate_ratio",
+          "cases_included",
+          "cases"
+        ],
+        "title": "BundleDataset",
+        "type": "object"
+      },
+      "BundleEvaluators": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluatorConfigIn"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "evaluator_set_version_id": {
+            "format": "uuid",
+            "title": "Evaluator Set Version Id",
+            "type": "string"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BundleJudge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["evaluator_set_version_id", "checks", "judge"],
+        "title": "BundleEvaluators",
+        "type": "object"
+      },
+      "BundleExperiment": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "optimization": {
+            "additionalProperties": true,
+            "title": "Optimization",
+            "type": "object"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/ExperimentOrigin"
+          },
+          "split_scope": {
+            "$ref": "#/components/schemas/SplitScope"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExperimentStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "status",
+          "split_scope",
+          "config_hash",
+          "config",
+          "optimization",
+          "started_at",
+          "completed_at"
+        ],
+        "title": "BundleExperiment",
+        "type": "object"
+      },
+      "BundleImportOut": {
+        "properties": {
+          "cases_matched": {
+            "title": "Cases Matched",
+            "type": "boolean"
+          },
+          "dataset_version_id": {
+            "format": "uuid",
+            "title": "Dataset Version Id",
+            "type": "string"
+          },
+          "evaluator_set_version_id": {
+            "format": "uuid",
+            "title": "Evaluator Set Version Id",
+            "type": "string"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "prompt_version_id": {
+            "format": "uuid",
+            "title": "Prompt Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_version_id",
+          "prompt_version_id",
+          "evaluator_set_version_id",
+          "experiment_id",
+          "cases_matched"
+        ],
+        "title": "BundleImportOut",
+        "type": "object"
+      },
+      "BundleJudge": {
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": ["model", "version"],
+        "title": "BundleJudge",
+        "type": "object"
+      },
+      "BundleModel": {
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_profile_id": {
+            "format": "uuid",
+            "title": "Model Profile Id",
+            "type": "string"
+          },
+          "param_set": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Param Set"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "price_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Version"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "reported_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reported Models",
+            "type": "array"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model_profile_id",
+          "provider",
+          "model",
+          "params",
+          "runs",
+          "param_set",
+          "price_version",
+          "reported_models"
+        ],
+        "title": "BundleModel",
+        "type": "object"
+      },
+      "BundlePrompt": {
+        "properties": {
+          "prompt_version_id": {
+            "format": "uuid",
+            "title": "Prompt Version Id",
+            "type": "string"
+          },
+          "system_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Template"
+          },
+          "user_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Template"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": ["prompt_version_id", "version", "system_template", "user_template"],
+        "title": "BundlePrompt",
+        "type": "object"
+      },
+      "BundleResults-Input": {
+        "properties": {
+          "against_experiment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Against Experiment Id"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/BundleCaseResult"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "evaluation_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Run Id"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelMetricsOut-Input"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["evaluation_run_id", "models", "cases", "verdict", "against_experiment_id"],
+        "title": "BundleResults",
+        "type": "object"
+      },
+      "BundleResults-Output": {
+        "properties": {
+          "against_experiment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Against Experiment Id"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/BundleCaseResult"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "evaluation_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Run Id"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelMetricsOut-Output"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerdictEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["evaluation_run_id", "models", "cases", "verdict", "against_experiment_id"],
+        "title": "BundleResults",
+        "type": "object"
+      },
+      "BundleSeeds": {
+        "properties": {
+          "sample_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Seed"
+          },
+          "significance_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Significance Seed"
+          },
+          "split_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Seed"
+          }
+        },
+        "required": ["split_seed", "sample_seed", "significance_seed"],
+        "title": "BundleSeeds",
+        "type": "object"
+      },
+      "BundleTestSet": {
+        "properties": {
+          "reused": {
+            "title": "Reused",
+            "type": "boolean"
+          },
+          "uses_before": {
+            "title": "Uses Before",
+            "type": "integer"
+          }
+        },
+        "required": ["uses_before", "reused"],
+        "title": "BundleTestSet",
+        "type": "object"
+      },
       "CacheShare": {
         "properties": {
           "advice": {
@@ -2967,6 +3557,46 @@
         "enum": ["happy_path", "edge_case", "tricky", "format_stress", "adversarial"],
         "title": "CaseCategory",
         "type": "string"
+      },
+      "CaseData": {
+        "properties": {
+          "context": {
+            "items": {},
+            "title": "Context",
+            "type": "array"
+          },
+          "expected_output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Output"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "rubric": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric"
+          }
+        },
+        "required": ["inputs", "expected_output", "rubric", "context"],
+        "title": "CaseData",
+        "type": "object"
       },
       "CaseOut": {
         "properties": {
@@ -5573,6 +6203,146 @@
         },
         "required": ["clearly_better_min_cases", "proven_min_holdout"],
         "title": "EvidenceThresholdsOut",
+        "type": "object"
+      },
+      "ExperimentBundle-Input": {
+        "properties": {
+          "analysis_plan": {
+            "$ref": "#/components/schemas/AnalysisPlan"
+          },
+          "bundle_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Bundle Version",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/BundleDataset"
+          },
+          "evaluators": {
+            "$ref": "#/components/schemas/BundleEvaluators"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/BundleExperiment"
+          },
+          "kind": {
+            "const": "verano.experiment",
+            "default": "verano.experiment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/BundleModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/BundlePrompt"
+          },
+          "results": {
+            "$ref": "#/components/schemas/BundleResults-Input"
+          },
+          "seeds": {
+            "$ref": "#/components/schemas/BundleSeeds"
+          },
+          "test_set": {
+            "$ref": "#/components/schemas/BundleTestSet"
+          },
+          "verano": {
+            "$ref": "#/components/schemas/VeranoInfo"
+          }
+        },
+        "required": [
+          "created_at",
+          "verano",
+          "experiment",
+          "dataset",
+          "prompt",
+          "models",
+          "evaluators",
+          "seeds",
+          "analysis_plan",
+          "test_set",
+          "results"
+        ],
+        "title": "ExperimentBundle",
+        "type": "object"
+      },
+      "ExperimentBundle-Output": {
+        "properties": {
+          "analysis_plan": {
+            "$ref": "#/components/schemas/AnalysisPlan"
+          },
+          "bundle_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Bundle Version",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/BundleDataset"
+          },
+          "evaluators": {
+            "$ref": "#/components/schemas/BundleEvaluators"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/BundleExperiment"
+          },
+          "kind": {
+            "const": "verano.experiment",
+            "default": "verano.experiment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/BundleModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/BundlePrompt"
+          },
+          "results": {
+            "$ref": "#/components/schemas/BundleResults-Output"
+          },
+          "seeds": {
+            "$ref": "#/components/schemas/BundleSeeds"
+          },
+          "test_set": {
+            "$ref": "#/components/schemas/BundleTestSet"
+          },
+          "verano": {
+            "$ref": "#/components/schemas/VeranoInfo"
+          }
+        },
+        "required": [
+          "created_at",
+          "verano",
+          "experiment",
+          "dataset",
+          "prompt",
+          "models",
+          "evaluators",
+          "seeds",
+          "analysis_plan",
+          "test_set",
+          "results"
+        ],
+        "title": "ExperimentBundle",
         "type": "object"
       },
       "ExperimentCreate": {
@@ -9382,7 +10152,158 @@
         "title": "ModelEstimate",
         "type": "object"
       },
-      "ModelMetricsOut": {
+      "ModelMetricsOut-Input": {
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "compared_cases": {
+            "title": "Compared Cases",
+            "type": "integer"
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consistency"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_per_call": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Call"
+          },
+          "failed_calls": {
+            "title": "Failed Calls",
+            "type": "integer"
+          },
+          "judged_cases": {
+            "title": "Judged Cases",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_profile_id": {
+            "format": "uuid",
+            "title": "Model Profile Id",
+            "type": "string"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stability"
+          },
+          "stable_cases": {
+            "title": "Stable Cases",
+            "type": "integer"
+          },
+          "unscored_cases": {
+            "title": "Unscored Cases",
+            "type": "integer"
+          },
+          "vs_best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "model_profile_id",
+          "model",
+          "cases",
+          "judged_cases",
+          "unscored_cases",
+          "quality",
+          "pass_rate",
+          "consistency",
+          "latency_ms",
+          "cost",
+          "cost_per_call",
+          "failed_calls",
+          "stability",
+          "stable_cases",
+          "compared_cases"
+        ],
+        "title": "ModelMetricsOut",
+        "type": "object"
+      },
+      "ModelMetricsOut-Output": {
         "properties": {
           "cases": {
             "title": "Cases",
@@ -12201,7 +13122,7 @@
           },
           "models": {
             "items": {
-              "$ref": "#/components/schemas/ModelMetricsOut"
+              "$ref": "#/components/schemas/ModelMetricsOut-Output"
             },
             "title": "Models",
             "type": "array"
@@ -15472,6 +16393,28 @@
         "title": "VariableMappingRequest",
         "type": "object"
       },
+      "VeranoInfo": {
+        "properties": {
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": ["version", "commit"],
+        "title": "VeranoInfo",
+        "type": "object"
+      },
       "VerdictEvidence": {
         "description": "The verdict on one comparison with every number behind it, so the label can be checked.",
         "properties": {
@@ -18521,6 +19464,93 @@
         "tags": ["apps"]
       }
     },
+    "/api/v1/projects/{project_id}/bundles": {
+      "post": {
+        "operationId": "import_bundle_api_v1_projects__project_id__bundles_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Run",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "budget_cap",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Budget Cap"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentBundle-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundleImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Bundle",
+        "tags": ["bundles"]
+      }
+    },
     "/api/v1/projects/{project_id}/code-checks/contract": {
       "get": {
         "description": "The limits a custom code check runs under, and whether this server allows custom code checks.",
@@ -20828,6 +21858,89 @@
         ],
         "summary": "Put Label",
         "tags": ["results"]
+      }
+    },
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/bundle": {
+      "get": {
+        "operationId": "export_bundle_api_v1_projects__project_id__experiments__experiment_id__bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_cases",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Cases",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "against",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Against"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentBundle-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Bundle",
+        "tags": ["bundles"]
       }
     },
     "/api/v1/projects/{project_id}/experiments/{experiment_id}/cancel": {
