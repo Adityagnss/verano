@@ -1,8 +1,10 @@
-# CI runs the same `make` targets as `make ci`, split into parallel jobs so the whole thing takes about 4 minutes
-# instead of 15: lint and the small test suites, the backend tests in five shards, the frontend, and the images
+# CI runs the same `make` targets as `make ci`, split into parallel jobs so the whole thing takes about 3 minutes
+# instead of 15: lint and the small test suites, the backend tests in six shards, the frontend and the website, and the images
 # followed by the sandbox isolation check. `make ci` runs the same five targets one after another locally (ENGINEERING_STANDARDS 6, 8), so the two can't
 # drift. This file only provides the machine: toolchains, caches, and Postgres + Valkey as service containers,
-# which the test suite finds through VERANO_TEST_DATABASE_URL / VERANO_TEST_VALKEY_URL.
+# which the test suite finds through VERANO_TEST_DATABASE_URL / VERANO_TEST_VALKEY_URL. The lint job keeps the mypy,
+# eslint, prettier and tsc caches between runs (a pull request reads main's), so only changed files are checked again.
+# Shards are sized by measured time: Improve's round tests alone take about as long as all the small folders together.
 # The last job, `ci`, passes only when every other job did.
 name: ci
 
@@ -34,6 +36,15 @@ jobs:
           node-version: "22.23.3"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: |
+            backend/.mypy_cache
+            cli/.mypy_cache
+            frontend/node_modules/.cache
+            frontend/tsconfig.tsbuildinfo
+          key: lint-${{ runner.os }}-${{ hashFiles('backend/uv.lock', 'cli/uv.lock', 'frontend/package-lock.json') }}-${{ github.sha }}
+          restore-keys: lint-${{ runner.os }}-${{ hashFiles('backend/uv.lock', 'cli/uv.lock', 'frontend/package-lock.json') }}-
       - run: make ci-lint
 
   backend:
@@ -52,6 +63,8 @@ jobs:
             tests: tests/integration/evaluation tests/integration/engine
           - name: auth, datasets and gateway
             tests: tests/integration/auth tests/integration/datasets tests/integration/gateway
+          - name: assistant
+            tests: tests/integration/assistant
           # Everything not named above, so a new test folder is never left out of CI.
           - name: unit and the rest
             tests: >-
@@ -63,6 +76,7 @@ jobs:
               --ignore=tests/integration/auth
               --ignore=tests/integration/datasets
               --ignore=tests/integration/gateway
+              --ignore=tests/integration/assistant
     services:
       postgres:
         image: postgres:16.15-alpine3.24
@@ -93,7 +107,7 @@ jobs:
       - run: make ci-backend TESTS="${{ matrix.tests }}"
 
   frontend:
-    name: frontend tests and build
+    name: frontend tests and build, website build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -102,7 +116,9 @@ jobs:
         with:
           node-version: "22.23.3"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            website/package-lock.json
       - run: make ci-frontend
 
   images:

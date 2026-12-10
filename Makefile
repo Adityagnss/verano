@@ -124,10 +124,11 @@ ci-backend: ## The backend tests; TESTS="tests/unit tests/integration/auth" runs
 	$(BACKEND) uv sync --frozen
 	$(BACKEND) $(call PYTEST_ALL,$(TESTS))
 
-ci-frontend: ## The frontend's unit tests and production build
+ci-frontend: ## The frontend's unit tests and production build, and the website build (dead links fail it)
 	$(FRONTEND) npm ci --prefer-offline --no-audit --no-fund
 	$(FRONTEND) npm test
 	$(FRONTEND) npm run build
+	cd website && npm ci --prefer-offline --no-audit --no-fund && npm run build
 
 ci-images: base-images ## Build the images (a running stack is moved onto them)
 	$(COMPOSE_BUILD) build
