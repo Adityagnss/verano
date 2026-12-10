@@ -2,9 +2,10 @@
 export const TESTS_COPY = {
   what: "Check the questions the models will be tested on, and the answers they should give.",
   whenToUse: "you have a prompt and, optionally, your own examples",
-  youGet: "an approved set of test cases, 70% to improve on and 30% held back to check the result",
+  youGet:
+    "an approved set of test cases: a part to improve on, a part to choose between candidates, and a test set to check the result",
   summaryLabel: "Test case summary",
-  heldBack: "Held back",
+  testSet: "Test set",
   advanced: "Advanced: spending limit",
   continueToRun: "Continue: run the test",
   statusFilter: "Filter by status",
@@ -21,7 +22,7 @@ export const TESTS_COPY = {
     "Verano reads your prompt and data and describes the task in a short card.",
     "You confirm or correct it; everything else is written from it.",
     "It writes test cases for the gaps your data doesn't cover (you see the cost first).",
-    "You review and approve them. Approval splits them into 70% to improve on, 30% held back.",
+    "You review and approve them. Approval splits them into a part to improve on, a part to choose between candidates, and a test set to check the result.",
   ],
   specHeading: "Describe the task",
   specHint: "Check that this describes your prompt. Everything below is written from it.",
@@ -145,8 +146,15 @@ export const TESTS_COPY = {
   approve: "Approve test cases",
   approving: "Approving…",
   approvedTitle: (version: number) => `Test cases approved (version ${version})`,
-  split: (optimize: number, holdout: number) =>
-    `${optimize} cases to improve the prompt on, ${holdout} held back to check the result.`,
+  splitSeed: "Split seed (optional)",
+  splitSeedHint: "Leave empty for a random seed. The same cases and seed give the same split.",
+  splitSeedInvalid: (max: number) => `Use a whole number from 0 to ${max}.`,
+  threeSplits: (optimize: number, validate: number, holdout: number) =>
+    `Three splits: ${optimize} to improve on, ${validate} to choose between candidates, ${holdout} in the test set.`,
+  twoSplits: (optimize: number, holdout: number) =>
+    `Two splits: ${optimize} to improve on, ${holdout} in the test set.`,
+  nearDuplicates: (n: number) =>
+    `${n} near-duplicate ${n === 1 ? "case was" : "cases were"} moved so each pair sits in one split.`,
   approved: "Test cases approved.",
   summary: (total: number, drafts: number) =>
     drafts ? `${total} test cases, ${drafts} still need review` : `${total} test cases, all reviewed`,
