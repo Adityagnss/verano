@@ -3,9 +3,12 @@ Improve use cases, request side (DEVELOPMENT.md 5.2-5.4): start an improvement s
 a scored experiment, read it (failure clusters, candidates with their diffs and scores, the
 holdout comparison), and accept the winning candidate as the prompt's new version.
 
-The work itself runs as background jobs (`pipeline.py`). A candidate can only be accepted
-when it beat the current prompt on the holdout cases; accepting saves a new, normal prompt
-version (source `assistant`) with the candidate's templates, and closes the session.
+The work itself runs as background jobs (`pipeline.py`). Accept is gated (ROAD_TO_TRUST 2.3): only the session's final
+prompt can be accepted, because it is the one checked on the test set, and only when that check's verdict label is one
+of `verdict_acceptable_labels` ("Proven better" by default). Any other candidate can be saved as a version to keep
+testing it. Accepting saves a new, normal prompt version (source `assistant`) with the candidate's templates, and
+closes the session. A candidate shows a test-set quality only if it is the final one; the others show what validation
+chose, never a test number.
 Improve start refuses a test set that was looked at before (`TestSetUsed`, ROAD_TO_TRUST 4.2) unless the caller
 chooses to reuse it; the session then records the use count, and a much-reused test set carries a warning.
 """
@@ -24,6 +27,7 @@ from app.core.pagination import PageParams
 from app.core.security import Principal
 from app.modules.apps.models import AppTarget
 from app.modules.apps.prompt_vars import NOT_ACCEPTED, accepts_prompt
+from app.modules.assistant.domain import LABEL_NAMES
 from app.modules.assistant.models import OptimizationSession, PromptCandidate
 from app.modules.assistant.quality import quality
 from app.modules.assistant.repository import AssistantRepository
@@ -36,13 +40,13 @@ from app.modules.assistant.schemas import (
     ImprovementSummary,
     OptimizationStatus,
     ReadinessOut,
+    Reason,
     RoundOut,
     SessionStage,
     SizingOut,
     TestSetUseOut,
     VerdictOut,
 )
-from app.modules.assistant.search import round_label
 from app.modules.audit.schemas import AuditAction
 from app.modules.audit.service import AuditLog
 from app.modules.datasets.schemas import Split
@@ -54,7 +58,7 @@ from app.modules.engine.schemas import ExperimentOrigin, SplitScope
 from app.modules.engine.service import ExperimentService
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.evaluation.results import ResultsService
-from app.modules.evaluation.schemas import JudgeChoice
+from app.modules.evaluation.schemas import JudgeChoice, VerdictLabel
 from app.modules.projects.schemas import ProjectOut
 from app.modules.prompts.schemas import PromptSource, PromptVersionCreate, PromptVersionOut
 from app.modules.prompts.service import PromptService
@@ -63,7 +67,13 @@ from app.modules.registry.service import RegistryService
 HISTORY_LIMIT = 30
 IMPROVE_JOB = "assistant.improve"
 RESUME_JOB = "assistant.resume"
-WORKING = {SessionStage.ANALYZING, SessionStage.QUICK, SessionStage.TESTING, SessionStage.CONFIRMING}
+WORKING = {
+    SessionStage.ANALYZING,
+    SessionStage.QUICK,
+    SessionStage.TESTING,
+    SessionStage.CONFIRMING,
+    SessionStage.FINAL_TEST,
+}
 NOT_WORKING = "This improvement is not running."
 NOT_STOPPED = "Only an improvement that was stopped or failed can be continued."
 STOPPED = "Stopped. Everything done so far is kept; press Continue to carry on."
@@ -75,7 +85,16 @@ NOT_MANUAL = "Start Improve from one of your own experiments, not from a candida
 NEVER_SAVED = (
     "This draft could not be tested, so it was never saved as a prompt version. Its text is shown for reference."
 )
-NOT_BETTER = "Only a candidate that beat the current prompt on the holdout cases can be accepted."
+NOT_BETTER = "Only a candidate that was chosen on validation can be accepted."
+NOT_FINAL = "Only the session's final prompt can be accepted: it is the one checked on the test set."
+NOT_ACCEPTABLE = (
+    "This prompt can be accepted only with the verdict {allowed} on the test set; it got \u201c{label}\u201d. "
+    "Save it as a version to keep testing it."
+)
+NO_VERDICT = "No verdict"
+CHOSEN_LABEL = "Chosen on validation"
+ROUND_LABELS = {Reason.SELECTED: CHOSEN_LABEL, Reason.NOT_SELECTED: "Not better on validation"}
+WAITING_LABEL = "Waiting for validation"
 ACCEPTED = "Accepted improvement: {strategy}"
 TO_TEST = "Improvement to test: {strategy}"
 TEST_SET_USED = (
@@ -208,8 +227,10 @@ class ImprovementService:
         runs = await self._scores.runs(baseline.id) if baseline else []
         scored = next((r for r in runs if r.status.value == "completed"), None)
         clusters = await self._repo.clusters(scored.id) if scored else []
-        candidates = [await self._candidate_out(row.project_id, c) for c in await self._repo.candidates(row.id)]
         summary = row.summary or {}
+        candidates = [
+            await self._candidate_out(row.project_id, c, summary) for c in await self._repo.candidates(row.id)
+        ]
         return ImprovementOut(
             id=row.id,
             status=row.status,
@@ -234,7 +255,7 @@ class ImprovementService:
             sizing=SizingOut.model_validate(summary["sizing"]) if summary.get("sizing") else None,
             final_candidate_id=uuid.UUID(summary["final_candidate_id"]) if summary.get("final_candidate_id") else None,
             versus_first=VerdictOut.model_validate(summary["versus_first"]) if summary.get("versus_first") else None,
-            paused_experiment_ids=await self._paused(row.id),
+            paused_experiment_ids=await self._paused(row),
             test_set=self._test_set(summary),
         )
 
@@ -247,24 +268,43 @@ class ImprovementService:
         return TestSetUseOut(**used, warning=REUSE_WARNING.format(uses=uses) if warn else None)
 
     def _rounds(self, candidates: list[CandidateOut]) -> list[RoundOut]:
-        """One line per round that reached the held-back test: who won and whether it was proven."""
+        """One line per round that reached validation: who was chosen, or that nothing was better than the round's
+        starting prompt."""
         out = []
-        for c in sorted((c for c in candidates if c.is_winner), key=lambda c: c.round):
-            proven = c.verdict is not None and c.verdict.reason.value == "proven"
-            cases = c.verdict.comparison.cases if c.verdict and c.verdict.comparison else 0
-            minimum = c.verdict.minimum_cases if c.verdict else 0
-            label = round_label(proven, cases, minimum) if c.verdict else "Waiting for the held-back test"
-            out.append(RoundOut(round=c.round, winner_candidate_id=c.id, proven=proven, label=label))
+        finalists = [c for c in candidates if c.metrics is not None and c.metrics.get("front") == 0]
+        for number in sorted({c.round for c in finalists}):
+            mine = [c for c in finalists if c.round == number]
+            winner = next((c for c in mine if c.is_winner), None)
+            decided = winner.verdict if winner and winner.verdict else None
+            if winner is None and any(c.outcome is CandidateOutcome.PENDING for c in mine):
+                label = WAITING_LABEL
+            else:
+                label = ROUND_LABELS[decided.reason if decided else Reason.NOT_SELECTED]
+            out.append(
+                RoundOut(
+                    round=number,
+                    winner_candidate_id=winner.id if winner else None,
+                    proven=decided is not None and decided.reason is Reason.SELECTED,
+                    label=label,
+                )
+            )
         return out
 
-    async def _paused(self, session_id: uuid.UUID) -> list[uuid.UUID]:
+    async def _experiment_ids(self, row: OptimizationSession) -> list[uuid.UUID]:
+        """Every experiment of this session: each candidate's tests and the final test on the test set."""
+        found = []
+        for c in await self._repo.candidates(row.id):
+            found += [x for x in (c.quick_experiment_id, c.optimize_experiment_id, c.holdout_experiment_id) if x]
+        test = (row.summary or {}).get("test_experiment_id")
+        return [*found, uuid.UUID(test)] if test else found
+
+    async def _paused(self, row: OptimizationSession) -> list[uuid.UUID]:
         """Tests of this session that stopped at their spending cap and wait for Resume."""
         found = []
-        for c in await self._repo.candidates(session_id):
-            for experiment_id in (c.quick_experiment_id, c.optimize_experiment_id, c.holdout_experiment_id):
-                experiment = await self._engine.experiment(experiment_id) if experiment_id else None
-                if experiment is not None and experiment.status.value == "paused":
-                    found.append(experiment.id)
+        for experiment_id in await self._experiment_ids(row):
+            experiment = await self._engine.experiment(experiment_id)
+            if experiment is not None and experiment.status.value == "paused":
+                found.append(experiment.id)
         return found
 
     async def stop(self, project: ProjectOut, session_id: uuid.UUID) -> ImprovementOut:
@@ -275,15 +315,10 @@ class ImprovementService:
             raise Conflict(NOT_WORKING)
         await self._repo.update_session(row.id, {"stage": SessionStage.STOPPED, "message": STOPPED})
         await self._session.commit()
-        for candidate in await self._repo.candidates(row.id):
-            for experiment_id in (
-                candidate.quick_experiment_id,
-                candidate.optimize_experiment_id,
-                candidate.holdout_experiment_id,
-            ):
-                experiment = await self._engine.experiment(experiment_id) if experiment_id else None
-                if experiment is not None and experiment.status not in TERMINAL:  # finished ones keep their result
-                    await self._experiments.stop(experiment, "Stopped from Improve.")
+        for experiment_id in await self._experiment_ids(row):
+            experiment = await self._engine.experiment(experiment_id)
+            if experiment is not None and experiment.status not in TERMINAL:  # finished ones keep their result
+                await self._experiments.stop(experiment, "Stopped from Improve.")
         return await self.get(project.id, row.id)
 
     async def resume(self, project: ProjectOut, session_id: uuid.UUID) -> ImprovementOut:
@@ -308,7 +343,7 @@ class ImprovementService:
             # among candidates with the same outcome, the one that scored highest (held-back score first)
             ranked = []
             for c in candidates:
-                shown = await self._candidate_out(project.id, c)
+                shown = await self._candidate_out(project.id, c, row.summary or {})
                 score = shown.holdout_quality if shown.holdout_quality is not None else shown.optimize_quality
                 ranked.append((OUTCOME_RANK[CandidateOutcome(c.outcome)], -(score or 0.0), c))
             best = min(ranked, key=lambda r: r[:2], default=(0, 0.0, None))[2]
@@ -356,6 +391,15 @@ class ImprovementService:
             raise NotFound(SESSION_NOT_FOUND)
         if candidate.outcome is not CandidateOutcome.BETTER:
             raise Conflict(NOT_BETTER)
+        summary = row.summary or {}
+        if summary.get("final_candidate_id") != str(candidate.id):
+            raise Conflict(NOT_FINAL)
+        label = ((summary.get("versus_first") or {}).get("evidence") or {}).get("label")
+        if label not in self._settings.verdict_acceptable_labels:
+            allowed = ", ".join(LABEL_NAMES[VerdictLabel(name)] for name in self._settings.verdict_acceptable_labels)
+            raise Conflict(
+                NOT_ACCEPTABLE.format(allowed=allowed, label=LABEL_NAMES[VerdictLabel(label)] if label else NO_VERDICT)
+            )
         version = await self._save_version(project, principal, candidate, ACCEPTED)
         await self._repo.update_candidate(candidate.id, {"outcome": CandidateOutcome.ACCEPTED})
         await self._repo.update_session(row.id, {"status": OptimizationStatus.CLOSED})
@@ -433,12 +477,14 @@ class ImprovementService:
             project.id, principal, base.prompt_id, body, source=PromptSource.ASSISTANT
         )
 
-    async def _candidate_out(self, project_id: uuid.UUID, c: PromptCandidate) -> CandidateOut:
+    async def _candidate_out(self, project_id: uuid.UUID, c: PromptCandidate, summary: dict[str, Any]) -> CandidateOut:
         optimize = await self._engine.experiment(c.optimize_experiment_id) if c.optimize_experiment_id else None
-        holdout = await self._engine.experiment(c.holdout_experiment_id) if c.holdout_experiment_id else None
         quick = await self._engine.experiment(c.quick_experiment_id) if c.quick_experiment_id else None
         version = await self._prompts.get_version(project_id, c.prompt_version_id) if c.prompt_version_id else None
         draft = c.rejected_draft or {}
+        final = summary.get("final_candidate_id") == str(c.id)
+        test_id = summary.get("test_experiment_id")
+        test = await self._engine.experiment(uuid.UUID(test_id)) if final and test_id else None
         return CandidateOut(
             **{
                 name: getattr(c, name)
@@ -448,13 +494,18 @@ class ImprovementService:
             system_template=version.system_template if version else draft.get("system_template"),
             user_template=version.user_template if version else draft.get("user_template"),
             optimize_quality=await self._quality(optimize, Split.OPTIMIZE),
-            holdout_quality=await self._quality(holdout, Split.HOLDOUT),
+            holdout_quality=await self._quality(test, Split.HOLDOUT),
             quick_quality=await self._quality(quick, Split.OPTIMIZE),
             verdict=VerdictOut.model_validate(c.verdict) if c.verdict else None,
-            label=("Proven on held-back cases" if c.verdict.get("reason") == "proven" else "Not proven")
-            if c.verdict and c.is_winner
-            else None,
+            label=self._label(c, summary, final),
         )
+
+    def _label(self, c: PromptCandidate, summary: dict[str, Any], final: bool) -> str | None:
+        """Plain words for the tree: what the test set said for the final prompt, else what validation chose."""
+        evidence = (summary.get("versus_first") or {}).get("evidence")
+        if final and evidence:
+            return LABEL_NAMES[VerdictLabel(evidence["label"])]
+        return ROUND_LABELS.get(Reason(c.verdict["reason"])) if c.verdict else None
 
     async def _quality(self, experiment: Experiment | None, split: Split) -> float | None:
         return await quality(self._results, self._datasets, experiment, split) if experiment else None

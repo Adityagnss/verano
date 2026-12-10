@@ -4,8 +4,11 @@ Assistant tables: prompt_reviews, optimization_sessions and prompt_candidates.
 A prompt review is the checklist result for one prompt version, optionally linked to the
 evaluation run whose failures supply its evidence. An optimization session keeps the tree
 V1 → candidates → V2 → ...: each candidate is itself a prompt version (source=assistant)
-with its diff, per-change reasons, the clusters it targets, and the optimize-split and
-holdout-split experiments that judged it.
+with its diff, per-change reasons, the clusters it targets, and the experiments that judged it.
+`holdout_experiment_id` (a name kept from before the split into three) now holds the candidate's validation-scope
+selection run: null in a two-split dataset, where the round is chosen on the optimize run. A candidate never links to
+the test set; the session's one final test run is linked through `test_set_looks` (experiment and session) and
+`summary["test_experiment_id"]`.
 """
 
 import uuid
