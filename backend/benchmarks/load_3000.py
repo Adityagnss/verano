@@ -78,7 +78,7 @@ async def gateway_load(container: Container, settings: Settings) -> tuple[list[f
             )
             issued = await auth.signup(SignupRequest(email=email, password="benchmark-password", name="Load"), "load")
             principal = Principal(user_id=issued.body.user.id)
-            project = await ProjectService(db, auth).create(principal, ProjectCreate(name="Load test"))
+            project = await ProjectService(db, auth, settings).create(principal, ProjectCreate(name="Load test"))
             organization_id, user_id = project.organization_id, principal.user_id
             registry = RegistryService(db, container)
             credential = await registry.add_credential(project, principal, CredentialCreate(provider="mock"))
