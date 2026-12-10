@@ -49,7 +49,7 @@ from app.modules.assistant.schemas import (
     VerdictOut,
 )
 from app.modules.assistant.search import Point, fronts, pick_winner, quick_sample_size, spread_of
-from app.modules.datasets.schemas import Split
+from app.modules.datasets.schemas import Split, SplitMode
 from app.modules.datasets.service import DatasetService
 from app.modules.engine.columns import request_fields
 from app.modules.engine.models import Experiment
@@ -57,14 +57,16 @@ from app.modules.engine.repository import EngineRepository
 from app.modules.engine.schemas import ExperimentCreate, ExperimentOrigin, SplitScope
 from app.modules.engine.service import ExperimentService
 from app.modules.evaluation.comparisons import comparison_out
-from app.modules.evaluation.plan import cases_needed, minimum_test_cases
+from app.modules.evaluation.plan import build_plan
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.evaluation.results import ResultsService
+from app.modules.evaluation.schemas import AnalysisPlan
 from app.modules.evaluation.significance import compare, seed_for
 from app.modules.gateway.dependencies import build_gateway
 from app.modules.gateway.schemas import CallContext, CallPurpose, Message
 from app.modules.generator.plugins.embedders import build_embedder
 from app.modules.generator.repository import TaskSpecRepository
+from app.modules.projects.service import resolved_min_effect
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
 from app.modules.registry.schemas import CallTarget
@@ -109,8 +111,13 @@ QUICK_DROPPED = (
 )
 DOMINATED = "Another candidate was at least as good on quality, cost and length, and better on one of them."
 SIZING = (
-    "To see a {effect:.0%} difference with 80% confidence about {needed} held-back cases are needed; "
-    "there are {have}. {verdict}"
+    "To prove a gain of {effect:.0%} with {power:.0%} power, about {needed} test cases are needed; "
+    "the test set has {have}. {advice}"
+)
+SIZING_ENOUGH = "That is enough."
+SIZING_SHORT = (
+    "That is fewer than needed, so a real improvement may come out as \u201cNot enough data\u201d; "
+    "add test cases to be sure."
 )
 
 
@@ -131,8 +138,6 @@ class ImprovementPipeline:
         self._prompts = PromptService(session, self._registry, container.settings)
         self._specs = TaskSpecRepository(session)
         self._embedder = build_embedder(container.settings)
-        self._minimum = minimum_test_cases(container.settings, container.settings.analysis_min_effect)
-        self._compare_min = container.settings.analysis_min_cases
 
     # -- entry points ---------------------------------------------------------------------------------------------
 
@@ -209,6 +214,13 @@ class ImprovementPipeline:
 
     def _lease(self) -> Any:
         return deadline(utcnow(), self._settings.lease_seconds)
+
+    async def _plan(self, row: OptimizationSession) -> AnalysisPlan:
+        """The plan this session was sized with; a session from before plans existed gets the project's current one."""
+        stored = (row.summary or {}).get("analysis_plan")
+        if stored:
+            return AnalysisPlan.model_validate(stored)
+        return build_plan(self._settings, await resolved_min_effect(self._session, self._settings, row.project_id))
 
     async def _note(self, session_id: uuid.UUID, message: str) -> None:
         """What the session is doing right now, shown on the Improve page."""
@@ -355,7 +367,10 @@ class ImprovementPipeline:
         holdout_cases = len({o.dataset_item_id for o in outcomes if items[o.dataset_item_id].split is Split.HOLDOUT})
         effect = row.target_effect or self._settings.improve_target_effect
         spread = spread_of(optimize)
-        needed = cases_needed(effect, spread, self._settings.analysis_alpha, self._settings.analysis_power)
+        min_effect = await resolved_min_effect(self._session, self._settings, baseline.project_id)
+        plan = build_plan(self._settings, min_effect, spread)
+        version = await self._datasets.approved_version(baseline.project_id, baseline.dataset_version_id)
+        needed = plan.planned_cases
         sample = quick_sample_size(
             len(optimize),
             effect,
@@ -366,12 +381,9 @@ class ImprovementPipeline:
             self._settings.analysis_power,
         )
         enough = holdout_cases >= needed
-        advice = (
-            "That is enough."
-            if enough
-            else "That is fewer than needed, so a real improvement may come out as 'not proven'; add test cases to be sure."  # noqa: E501
-        )
         summary = dict(row.summary or {})
+        summary["analysis_plan"] = plan.model_dump(mode="json")
+        summary["split_mode"] = (version.split_mode or SplitMode.TWO).value
         summary["sizing"] = {
             "target_effect": effect,
             "spread": round(spread, 3),
@@ -379,7 +391,13 @@ class ImprovementPipeline:
             "holdout_cases": holdout_cases,
             "enough": enough,
             "quick_sample": sample if row.quick_check else None,
-            "message": SIZING.format(effect=effect, needed=needed, have=holdout_cases, verdict=advice),
+            "message": SIZING.format(
+                effect=plan.min_effect,
+                power=plan.power,
+                needed=needed,
+                have=holdout_cases,
+                advice=SIZING_ENOUGH if enough else SIZING_SHORT,
+            ),
         }
         await self._repo.update_session(row.id, {"summary": summary})
         await self._session.commit()
@@ -452,6 +470,7 @@ class ImprovementPipeline:
         self, row: OptimizationSession, baseline: Experiment, candidates: list[PromptCandidate]
     ) -> None:
         """Every candidate on the same small sample of optimize cases, to drop the clearly weak ones cheaply."""
+        plan = await self._plan(row)
         sizing = (row.summary or {}).get("sizing") or {}
         size = int(sizing.get("quick_sample") or self._settings.improve_quick_min_cases)
         for candidate in candidates:
@@ -465,6 +484,7 @@ class ImprovementPipeline:
                     await self._rerun(baseline, SplitScope.OPTIMIZE, f"{candidate.strategy} (quick)", row, size),
                     ExperimentOrigin.OPTIMIZATION,
                     candidate.prompt_version_id,
+                    analysis_plan=plan,
                 )
             except AppError as exc:
                 await self._session.rollback()
@@ -533,6 +553,7 @@ class ImprovementPipeline:
     ) -> None:
         """Test each candidate on the optimize split. A candidate that cannot be tested is set aside with the reason;
         if none can be, the session fails and says why (the candidates stay on the page)."""
+        plan = await self._plan(row)
         problems: list[str] = []
         for candidate in candidates:
             if not await self._working(session_id, SessionStage.TESTING):
@@ -545,6 +566,7 @@ class ImprovementPipeline:
                     await self._rerun(baseline, SplitScope.OPTIMIZE, candidate.strategy, row),
                     ExperimentOrigin.OPTIMIZATION,
                     candidate.prompt_version_id,
+                    analysis_plan=plan,
                 )
             except AppError as exc:
                 await self._session.rollback()
@@ -633,23 +655,33 @@ class ImprovementPipeline:
             await self._rerun(baseline, SplitScope.HOLDOUT, f"{chosen.strategy} (holdout)", row),
             ExperimentOrigin.OPTIMIZATION,
             chosen.prompt_version_id,
+            analysis_plan=await self._plan(row),
         )
         await self._repo.update_candidate(chosen.id, {"holdout_experiment_id": experiment.id})
         await self._session.commit()
 
-    async def _prove(self, new: Experiment, old: Experiment) -> VerdictOut:
+    async def _prove(self, new: Experiment, old: Experiment, plan: AnalysisPlan) -> VerdictOut:
         """The held-back comparison of two scored experiments, in plain words."""
         new_cases, new_judged = await split_results(self._results, self._datasets, new, Split.HOLDOUT)
         old_cases, old_judged = await split_results(self._results, self._datasets, old, Split.HOLDOUT)
         if not await self._results.same_scoring(new, old):
             return VerdictOut(
-                reason=Reason.DIFFERENT_JUDGE, message=DIFFERENT_JUDGE, minimum_cases=self._minimum, comparison=None
+                reason=Reason.DIFFERENT_JUDGE,
+                message=DIFFERENT_JUDGE,
+                minimum_cases=plan.planned_cases,
+                comparison=None,
             )
         if not (new_judged and old_judged):
-            return VerdictOut(reason=Reason.UNJUDGED, message=UNJUDGED, minimum_cases=self._minimum, comparison=None)
-        found = compare(new_cases, old_cases, seed=seed_for(new.id, old.id), min_cases=self._compare_min)
-        reason, message = verdict(found, self._minimum)
-        return VerdictOut(reason=reason, message=message, minimum_cases=self._minimum, comparison=comparison_out(found))
+            return VerdictOut(
+                reason=Reason.UNJUDGED, message=UNJUDGED, minimum_cases=plan.planned_cases, comparison=None
+            )
+        found = compare(
+            new_cases, old_cases, seed=seed_for(new.id, old.id), min_cases=self._settings.analysis_min_cases
+        )
+        reason, message = verdict(found, plan.planned_cases)
+        return VerdictOut(
+            reason=reason, message=message, minimum_cases=plan.planned_cases, comparison=comparison_out(found)
+        )
 
     async def _conclude(self, row: OptimizationSession, candidate: PromptCandidate) -> None:
         holdout = (
@@ -659,7 +691,7 @@ class ImprovementPipeline:
         assert holdout is not None
         assert baseline is not None
         _, _, base_holdout = await self._round_base(row, baseline)
-        proof = await self._prove(holdout, base_holdout)
+        proof = await self._prove(holdout, base_holdout, await self._plan(row))
         proven = proof.reason is Reason.PROVEN
         outcome = CandidateOutcome.BETTER if proven else CandidateOutcome.NOT_BETTER
         await self._repo.update_candidate(candidate.id, {"outcome": outcome, "verdict": proof.model_dump(mode="json")})
@@ -695,7 +727,7 @@ class ImprovementPipeline:
         if proven is None and row.current_round > 1:
             message = STOPPED_UNPROVEN.format(round=row.current_round, message=proof.message)
         if winner is not None:
-            await self._keep(summary, winner, baseline)
+            await self._keep(summary, winner, baseline, await self._plan(row))
             if proven is not None and row.current_round > 1:
                 message = KEPT.format(message=proof.message, round=winner.round, rounds=row.current_round)
         await self._repo.update_session(row.id, {"summary": summary})
@@ -708,17 +740,19 @@ class ImprovementPipeline:
         summary = dict(row.summary or {})
         baseline = await self._engine.experiment(row.baseline_experiment_id) if row.baseline_experiment_id else None
         if winner is not None and baseline is not None:
-            await self._keep(summary, winner, baseline)
+            await self._keep(summary, winner, baseline, await self._plan(row))
         await self._repo.update_session(row.id, {"summary": summary})
         await self._finish(row.id, SessionStage.DONE, message)
 
-    async def _keep(self, summary: dict[str, Any], winner: PromptCandidate, baseline: Experiment) -> None:
+    async def _keep(
+        self, summary: dict[str, Any], winner: PromptCandidate, baseline: Experiment, plan: AnalysisPlan
+    ) -> None:
         """Record the session's answer; a winner of a later round is also compared with the very first prompt."""
         summary["final_candidate_id"] = str(winner.id)
         if winner.round > 1 and winner.holdout_experiment_id:
             holdout = await self._engine.experiment(winner.holdout_experiment_id)
             if holdout is not None:
-                summary["versus_first"] = (await self._prove(holdout, baseline)).model_dump(mode="json")
+                summary["versus_first"] = (await self._prove(holdout, baseline, plan)).model_dump(mode="json")
 
     # -- model calls ----------------------------------------------------------------------------------------------
 
