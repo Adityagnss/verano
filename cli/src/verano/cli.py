@@ -307,6 +307,27 @@ def traffic_list(
     traffic.list_command(project, limit, failed, low_rated, source, query)
 
 
+@app.command("reproduce")
+def reproduce_command(
+    bundle: Annotated[Path, typer.Argument(help="The bundle file (JSON) to run again.")],
+    project: ProjectName,
+    against: Annotated[
+        Path | None, typer.Option("--against", help="The bundle of the experiment its verdict was compared with.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Start without asking.")] = False,
+    max_cost: Annotated[
+        float | None, typer.Option("--max-cost", min=0, help="Stop each rerun at this many dollars.")
+    ] = None,
+    timeout: Annotated[int, typer.Option("--timeout", min=10, help="Seconds to wait for each run.")] = int(
+        runner.TIMEOUT_S
+    ),
+) -> None:
+    """Run an exported experiment again and show what changed and whether its verdict still holds."""
+    from verano import reproduce
+
+    reproduce.command(bundle, against, project, yes, max_cost, timeout)
+
+
 @app.command("mcp")
 def mcp_command(
     allow_write: Annotated[
