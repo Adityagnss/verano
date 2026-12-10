@@ -1,5 +1,6 @@
 """Routes for "update checks to the current default set": a preview of the changes, then applying them.
-Mounted by the generator router, under /projects/{project_id}."""
+Mounted by the API router itself, with the whole path in its prefix: a router nested inside another reaches the
+permission check without its parent's prefix, and the route would then match no permission rule."""
 
 import uuid
 from typing import Annotated
@@ -13,7 +14,7 @@ from app.modules.generator.defaults_schemas import DefaultsApplied, DefaultsAppl
 from app.modules.generator.defaults_service import EvaluatorDefaultsService
 from app.modules.projects.dependencies import ProjectScope
 
-router = APIRouter(prefix="/evaluator-set-versions/{version_id}", tags=["evaluators"])
+router = APIRouter(prefix="/projects/{project_id}/evaluator-set-versions/{version_id}", tags=["evaluators"])
 
 
 def get_defaults_service(session: SessionDep, container: ContainerDep) -> EvaluatorDefaultsService:

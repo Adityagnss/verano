@@ -287,6 +287,7 @@ class ImprovementService:
 
     async def candidate_for(self, project: ProjectOut, experiment_id: uuid.UUID) -> CandidateRef | None:
         """The candidate a finished experiment was testing (an Improve test), or None for your own runs."""
+        await self._experiment(project.id, experiment_id)
         candidate = await self._repo.candidate_for_experiment(experiment_id)
         if candidate is None:
             return None
