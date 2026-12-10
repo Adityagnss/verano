@@ -150,8 +150,8 @@ def paired_differences(first: Mapping[str, CaseResult], second: Mapping[str, Cas
 
 def dz_from(difference: float | None, spread: float | None) -> float | None:
     """The mean difference in units of the spread of the differences; None when either is missing or the spread
-    is not above zero."""
-    if difference is None or spread is None or spread <= 0:
+    is no more than rounding noise (all differences equal)."""
+    if difference is None or spread is None or spread <= SPREAD_FLOOR:
         return None
     return difference / spread
 

@@ -1,0 +1,2 @@
+fast: {trials: 120, population: 3, validate_cases: 30, test_cases: 40, null_min_effect: 0.001, spread: 0.25, power_min_effect: 0.1, power_allowance: 0.05, coverage_small_n: 12, coverage_large_n: 300, coverage_allowance: 0.02, reused_effect: 0.3, sigmas: 3}
+full: {trials: 4000, population: 4, validate_cases: 60, test_cases: 80, null_min_effect: 0.001, spread: 0.25, power_min_effect: 0.1, power_allowance: 0.02, coverage_small_n: 12, coverage_large_n: 400, coverage_allowance: 0.01, reused_effect: 0.3, sigmas: 3}
