@@ -22,4 +22,4 @@ async def run_chunk(container: Container, experiment_id: str, run_ids: list[str]
 async def sweep_leases(container: Container) -> None:
     """Runs on a timer (Celery beat): returns work held by dead workers to pending and queues it again."""
     async with container.database.sessions() as session:
-        await LeaseSweeper(session, container.settings, container.jobs).sweep()
+        await LeaseSweeper(session, container.settings, container.jobs, container.metrics).sweep()

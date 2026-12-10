@@ -14,6 +14,7 @@ against the budget cap, and the experiment stops (pending calls skipped, results
 when it is reached. When the last open call finishes, the experiment moves on to scoring.
 Every call records the rendered prompts, exact parameters sent, raw and parsed output,
 tokens, cost, latency, attempts, the gateway's call id and its trace ids.
+The first answer saved for a run is timed from its start (once per run, through the metrics sink).
 """
 
 import asyncio
@@ -30,6 +31,7 @@ from app.core.container import Container
 from app.core.errors import AppError, CircuitOpen
 from app.core.jobs import JobQueue
 from app.core.leases import Heartbeat, deadline
+from app.core.metrics import FIRST_RESULT, MetricsSink, NullMetricsSink, sample
 from app.core.security import utcnow
 from app.core.text import bound
 from app.core.tokens import estimate_tokens
@@ -84,9 +86,11 @@ class ChunkExecutor:
         apps: AppCaller | None = None,
         spend: SpendGuard | None = None,
         reservations: ReservationLedger | None = None,
+        metrics: MetricsSink | None = None,
     ) -> None:
         self._spend = spend
         self._reservations = reservations
+        self._metrics = metrics or NullMetricsSink()
         self._session = session
         self._apps = apps
         self._settings = settings
@@ -116,6 +120,7 @@ class ChunkExecutor:
             AppCaller(session, container),
             SpendGuard(container.database.sessions),
             ReservationLedger(container.database.sessions),
+            container.metrics,
         )
 
     async def run_chunk(self, experiment_id: uuid.UUID, run_ids: list[uuid.UUID]) -> None:
@@ -386,9 +391,16 @@ class ChunkExecutor:
                     }
                 )
             await self._session.commit()
+            await self._note_first_result(experiment, values)
             await self._check_budget(experiment)
             await self._session.commit()
             await self._stopping.after_call(experiment, row)  # early stopping hook (ADR 0042)
+
+    async def _note_first_result(self, experiment: Experiment, values: dict[str, Any]) -> None:
+        if values["status"] is not RunStatus.SUCCEEDED or experiment.started_at is None:
+            return
+        if await self._metrics.first(str(experiment.id), self._settings.metrics_first_result_ttl_s):
+            await self._metrics.emit(sample(FIRST_RESULT, (utcnow() - experiment.started_at).total_seconds()))
 
     # Optimization (ADR 0042): answer reuse and budget reservation ---------------------------------------------
 

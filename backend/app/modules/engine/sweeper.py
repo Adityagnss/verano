@@ -13,10 +13,11 @@ job is queued again:
 - improvements that were analysing are queued again;
 - budget holds nobody will settle (a timeout, a dead worker) are released after `engine_ambiguous_hold_s`.
 Nothing stays "running" for ever, and a call that finished is never repeated.
+A sweep is one `lease.sweep` span, and what it returned is counted by kind in the metrics.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from sqlalchemy import select, update
@@ -24,7 +25,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.jobs import JobQueue
+from app.core.metrics import LEASE_EXPIRIES, MetricsSink, NullMetricsSink, sample
 from app.core.security import utcnow
+from app.core.tracing import tracer
 from app.modules.assistant.models import OptimizationSession
 from app.modules.assistant.schemas import SessionStage
 from app.modules.datasets.models import Dataset, DatasetVersion
@@ -41,6 +44,7 @@ SCORE_JOB = "evaluation.score_experiment"
 GENERATE_JOB = "generator.generate"
 PACK_JOB = "security.generate"
 IMPROVE_JOB = "assistant.improve"
+SWEEP_SPAN = "lease.sweep"
 
 
 @dataclass
@@ -56,33 +60,44 @@ class SweepResult:
     def total(self) -> int:
         return self.calls + self.runs_finished + self.scoring_passes + self.generations + self.packs + self.improvements
 
+    def counts(self) -> dict[str, int]:
+        return asdict(self)
+
 
 class LeaseSweeper:
-    def __init__(self, session: AsyncSession, settings: Settings, jobs: JobQueue) -> None:
+    def __init__(
+        self, session: AsyncSession, settings: Settings, jobs: JobQueue, metrics: MetricsSink | None = None
+    ) -> None:
         self._session = session
         self._settings = settings
         self._jobs = jobs
+        self._metrics = metrics or NullMetricsSink()
         self._engine = EngineRepository(session)
         self._scores = ScoreRepository(session)
         self._pending_jobs: list[tuple[str, dict[str, object]]] = []
 
     async def sweep(self) -> SweepResult:
-        now = utcnow()
-        result = SweepResult()
-        await self._calls(now, result)
-        await release_stale(self._session, now, self._settings.engine_ambiguous_hold_s)
-        await self._finished_runs(result)
-        await self._scoring(now, result)
-        await self._generations(now, result)
-        await self._packs(now, result)
-        await self._improvements(now, result)
-        await self._session.commit()
-        # jobs are queued only after the changes are saved, so a job never starts before its row is pending
-        for name, kwargs in self._pending_jobs:
-            self._jobs.enqueue(name, **kwargs)
-        if result.total:
-            log.warning("lease sweeper returned work from dead workers: %s", result)
-        return result
+        with tracer().start_as_current_span(SWEEP_SPAN) as span:
+            now = utcnow()
+            result = SweepResult()
+            await self._calls(now, result)
+            await release_stale(self._session, now, self._settings.engine_ambiguous_hold_s)
+            await self._finished_runs(result)
+            await self._scoring(now, result)
+            await self._generations(now, result)
+            await self._packs(now, result)
+            await self._improvements(now, result)
+            await self._session.commit()
+            # jobs are queued only after the changes are saved, so a job never starts before its row is pending
+            for name, kwargs in self._pending_jobs:
+                self._jobs.enqueue(name, **kwargs)
+            span.set_attributes({f"verano.returned.{kind}": count for kind, count in result.counts().items()})
+            await self._metrics.emit(
+                *(sample(LEASE_EXPIRIES, count, kind=kind) for kind, count in result.counts().items() if count)
+            )
+            if result.total:
+                log.warning("lease sweeper returned work from dead workers: %s", result)
+            return result
 
     def _queue(self, name: str, **kwargs: object) -> None:
         self._pending_jobs.append((name, kwargs))
