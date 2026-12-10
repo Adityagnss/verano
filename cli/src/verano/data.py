@@ -279,8 +279,14 @@ class DataSync:
         if judge is None and any(e["config"].get("kind") == "deepeval" for e in evaluators):
             ui.warn("These test cases are scored partly by a judge model. Add `judge:` so Verano can score them.")
         approved = self.api.post(f"/projects/{pid}/dataset-versions/{version_id}/approve")
-        held = approved.get("by_split", {}).get("holdout", 0)
-        self.say(f"test cases approved: {approved['item_count']} cases ({held} held back to check improvements)", None)
+        by_split = approved.get("by_split", {})
+        checking, held = by_split.get("validate", 0), by_split.get("holdout", 0)
+        parts = f"{held} in the test set"
+        if checking:
+            parts = f"{checking} to choose between candidates, {parts}"
+        self.say(f"test cases approved: {approved['item_count']} cases ({parts})", None)
+        if approved.get("split_mode") == "two":
+            ui.warn("lower trust: no separate test set (too few cases for three splits)")
         for note in approved.get("warnings", []):
             ui.warn(note)
 

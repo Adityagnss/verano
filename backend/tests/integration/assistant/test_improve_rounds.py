@@ -5,7 +5,8 @@ as "not proven", the last winner is compared with the very first prompt, drafts 
 with the reason, the quick check tests a small fixed sample and drops the weak, and the sizing says how many cases a
 goal needs. The held-back split is pinned: the product draws a fresh seed and orders cases by their random ids, and
 an unlucky split once left round one unproven (CI, 2026-12-08). Here cases are keyed by position and split with one
-seed, so every run holds back the same cases. A settable seed in the product is ROAD_TO_TRUST Phase 11.
+seed, so every run holds back the same cases. The tickets differ only by a number, so near-duplicate merging is
+switched off here, or it would move most of them into one split.
 """
 
 import dataclasses
@@ -53,17 +54,19 @@ async def improve(
 
 
 SPLIT_SEED = 7
+NEVER_SIMILAR = 1.1
 
 
 @pytest.fixture(autouse=True)
 def enough_holdout(container: Container, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(container.settings, "analysis_assumed_spread", 0.01)
+    monkeypatch.setattr(container.settings, "dedupe_similarity", NEVER_SIMILAR)
     monkeypatch.setattr(dataset_service, "assign_splits", pinned_splits)
 
 
-def pinned_splits(items: list[SplitCandidate], holdout_ratio: float, seed: int) -> dict[Any, Split]:
+def pinned_splits(items: list[SplitCandidate], ratios: dict[Split, float], seed: int) -> dict[Any, Split]:
     by_position = [dataclasses.replace(item, id=f"{index:05d}") for index, item in enumerate(items)]
-    splits = assign_splits(by_position, holdout_ratio, SPLIT_SEED)
+    splits = assign_splits(by_position, ratios, SPLIT_SEED)
     return {item.id: splits[f"{index:05d}"] for index, item in enumerate(items)}
 
 

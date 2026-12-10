@@ -53,7 +53,7 @@ def test_the_first_push_uploads_the_cases_pairs_the_answers_and_approves_them(
     assert result.code == 0, result.err
     assert "1 rows skipped (row 4: the input is empty)" not in result.err  # that is for validate, not push
     assert "3 test cases uploaded, 3 paired with an answer" in result.err
-    assert "test cases approved: 3 cases (0 held back to check improvements)" in result.err
+    assert "test cases approved: 3 cases (0 in the test set)" in result.err
     pid = platform.projects[0]["id"]
     names = sorted(f["filename"] for f in platform.files[pid])
     assert names == ["case-0001.txt", "case-0002.txt", "case-0003.txt", "golden.csv"]

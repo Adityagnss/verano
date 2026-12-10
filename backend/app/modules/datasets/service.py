@@ -10,13 +10,25 @@ delete cases; approve drafts in bulk (per category or source) after spot-checkin
 rows are trusted; input-file and generated rows are drafts until approved, and editing a
 draft counts as reviewing it. Approving checks that every case is reviewed and has an
 expected output or rubric and that an evaluator set exists, then assigns the stratified
-70/30 split and freezes the version. A frozen version accepts no changes, and only an
+split and freezes the version. A frozen version accepts no changes, and only an
 approved version can be used by an experiment (`approved_version`).
+Splits (ROAD_TO_TRUST 4.1): by default three, optimize / validate / test (60/20/20; the test split is stored as
+`holdout`). When the data is too small for a validate and a test split of the size the project's analysis plan calls
+for, approval uses two splits (70/30) and the version says so (`split_mode`), which every verdict then labels "lower
+trust: no separate test set". The split seed is stored, and may be given at approval to reproduce a split. Cases that
+are near-identical (the generator's embedding rule, `dedupe_similarity`) are kept in one split, moved toward the test
+set; the count is stored and returned. Every case gets its content hash at approval.
+Latency budget: approving 1,000 cases takes under 3 s with the lexical embedder; with fastembed the embedder
+dominates.
 Other modules use this service, never the dataset tables.
 """
 
+import asyncio
+import math
 import random
 import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +38,14 @@ from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.core.ids import uuid7
 from app.core.pagination import Page, PageParams, to_page
 from app.core.security import Principal, utcnow
-from app.modules.datasets.domain import SplitCandidate, assign_splits
+from app.modules.datasets.domain import (
+    SplitCandidate,
+    assign_splits,
+    case_content_hash,
+    choose_split_mode,
+    merge_near_duplicates,
+    near_duplicate_groups,
+)
 from app.modules.datasets.models import Dataset, DatasetItem, DatasetVersion
 from app.modules.datasets.repository import DatasetRepository
 from app.modules.datasets.schemas import (
@@ -40,8 +59,13 @@ from app.modules.datasets.schemas import (
     ItemSource,
     ItemUpdate,
     ReviewStatus,
+    Split,
+    SplitMode,
 )
 from app.modules.evaluation.plan import minimum_test_cases
+from app.modules.generator.domain import case_text
+from app.modules.generator.plugins.embedders import build_embedder
+from app.modules.projects.service import resolved_min_effect
 
 VERSION_NOT_FOUND = "This dataset version doesn't exist in this project."
 NO_DATASET = "This project has no test cases yet. Upload data or generate test cases first."
@@ -58,10 +82,26 @@ SMALL_OPTIMIZE = (
     "Only {optimize} test cases are used to write improvements. Improve needs at least {minimum} to suggest "
     "anything useful; generate more cases."
 )
-SMALL_HOLDOUT = (
-    "The holdout will have {holdout} cases. Fewer than {minimum} can't show a clear difference when "
-    "improving the prompt; generate more cases."
+SMALL_TEST = (
+    "The test set has {test} cases; proving a gain of {effect:.0%} needs {minimum}. Until there are more cases, "
+    "verdicts say \u201cNot enough data\u201d."
 )
+TWO_SPLITS = (
+    "{count} cases are too few for three splits of the planned size, so approval uses two splits and every verdict "
+    "says \u201clower trust: no separate test set\u201d. Three splits need about {needed} cases."
+)
+SPLIT_RATIOS: dict[SplitMode, Callable[[Settings], dict[Split, float]]] = {
+    SplitMode.THREE: lambda s: {Split.HOLDOUT: s.dataset_holdout_ratio, Split.VALIDATE: s.dataset_validate_ratio},
+    SplitMode.TWO: lambda s: {Split.HOLDOUT: s.dataset_two_split_holdout_ratio},
+}
+
+
+@dataclass(frozen=True)
+class SplitOutcome:
+    mode: SplitMode
+    ratios: dict[Split, float]
+    splits: dict[Any, Split]
+    moved: int
 
 
 def _unanswered(item: DatasetItem) -> bool:
@@ -79,6 +119,7 @@ def item_out(row: DatasetItem) -> ItemOut:
 
 class DatasetService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
+        self._session = session
         self._repo = DatasetRepository(session)
         self._settings = settings
 
@@ -145,12 +186,23 @@ class DatasetService:
                 group.without_answer += _unanswered(item)
             if item.split is not None:
                 by_split[item.split.value] = by_split.get(item.split.value, 0) + 1
-        holdout = by_split.get("holdout", round(len(items) * self._settings.dataset_two_split_holdout_ratio))
-        minimum = minimum_test_cases(self._settings, self._settings.analysis_min_effect)
+        minimum, min_effect = await self._planned(await self._repo.project_id_of_version(version.id))
         warnings = []
-        if items and holdout < minimum:
-            warnings.append(SMALL_HOLDOUT.format(holdout=holdout, minimum=minimum))
-        optimize = by_split.get("optimize", len(items) - holdout)
+        if version.status is DatasetVersionStatus.APPROVED:
+            test = by_split.get(Split.HOLDOUT.value, 0)
+            held = sum(count for name, count in by_split.items() if name != Split.OPTIMIZE.value)
+        else:
+            three = SPLIT_RATIOS[SplitMode.THREE](self._settings)
+            mode = choose_split_mode(len(items), three, minimum)
+            if items and mode is SplitMode.TWO:
+                needed = math.ceil(minimum / min(three.values()))
+                warnings.append(TWO_SPLITS.format(count=len(items), needed=needed))
+            ratios = SPLIT_RATIOS[mode](self._settings)
+            test = round(len(items) * ratios[Split.HOLDOUT])
+            held = sum(round(len(items) * ratio) for ratio in ratios.values())
+        if items and test < minimum:
+            warnings.append(SMALL_TEST.format(test=test, effect=min_effect, minimum=minimum))
+        optimize = by_split.get(Split.OPTIMIZE.value, len(items) - held)
         if items and optimize < MIN_OPTIMIZE:
             warnings.append(SMALL_OPTIMIZE.format(optimize=optimize, minimum=MIN_OPTIMIZE))
         return DatasetVersionOut(
@@ -163,6 +215,9 @@ class DatasetService:
             generation=version.generation,
             holdout_ratio=version.holdout_ratio,
             split_seed=version.split_seed,
+            validate_ratio=version.validate_ratio,
+            split_mode=version.split_mode,
+            near_duplicates_moved=version.near_duplicates_moved,
             approved_at=version.approved_at,
             item_count=len(items),
             by_source=by_source,
@@ -217,7 +272,9 @@ class DatasetService:
         await self._repo.update_items(version.id, {"review_status": ReviewStatus.APPROVED}, where)
         return await self.summary(version)
 
-    async def approve(self, project_id: uuid.UUID, version_id: uuid.UUID, principal: Principal) -> DatasetVersionOut:
+    async def approve(
+        self, project_id: uuid.UUID, version_id: uuid.UUID, principal: Principal, split_seed: int | None = None
+    ) -> DatasetVersionOut:
         version = await self.draft_for_edit(project_id, version_id)
         if (version.generation or {}).get("status") == "running":
             raise Conflict(GENERATING)
@@ -235,16 +292,22 @@ class DatasetService:
             problems.append(NO_EVALUATORS)
         if problems:
             raise ValidationFailed(" ".join(problems), {"problems": problems})
-        seed = random.SystemRandom().randrange(2**31)
-        ratio = self._settings.dataset_two_split_holdout_ratio
+        seed = split_seed if split_seed is not None else random.SystemRandom().randrange(2**31)
         candidates = [SplitCandidate(item.id, item.category, item.source) for item in items]
-        await self._repo.set_splits(assign_splits(candidates, ratio, seed))
+        outcome = await self._split(project_id, candidates, [case_text(item.inputs) for item in items], seed)
+        hashes = {
+            item.id: case_content_hash(item.inputs, item.expected_output, item.rubric, item.context) for item in items
+        }
+        await self._repo.set_splits(outcome.splits, hashes)
         await self._repo.update_version(
             version.id,
             {
                 "status": DatasetVersionStatus.APPROVED,
-                "holdout_ratio": ratio,
+                "holdout_ratio": outcome.ratios[Split.HOLDOUT],
+                "validate_ratio": outcome.ratios.get(Split.VALIDATE),
+                "split_mode": outcome.mode,
                 "split_seed": seed,
+                "near_duplicates_moved": outcome.moved,
                 "approved_at": utcnow(),
                 "approved_by": principal.user_id,
             },
@@ -293,43 +356,63 @@ class DatasetService:
         dataset = Dataset(project_id=project_id, name=name, kind=kind)
         await self._repo.add(dataset)
         seed = random.SystemRandom().randrange(2**31)
-        ratio = self._settings.dataset_two_split_holdout_ratio
+        ids = [uuid7() for _ in rows]
+        candidates = [
+            SplitCandidate(i, row["category"], ItemSource.GENERATED) for i, row in zip(ids, rows, strict=True)
+        ]
+        outcome = await self._split(project_id, candidates, [case_text(row["inputs"]) for row in rows], seed)
         version = DatasetVersion(
             dataset_id=dataset.id,
             version=1,
             status=DatasetVersionStatus.APPROVED,
             task_spec_id=task_spec_id,
-            holdout_ratio=ratio,
+            holdout_ratio=outcome.ratios[Split.HOLDOUT],
+            validate_ratio=outcome.ratios.get(Split.VALIDATE),
+            split_mode=outcome.mode,
             split_seed=seed,
+            near_duplicates_moved=outcome.moved,
             evaluator_set_version_id=evaluator_set_version_id,
             approved_at=utcnow(),
             approved_by=principal.user_id if principal else None,
         )
         await self._repo.add(version)
-        ids = [uuid7() for _ in rows]
-        splits = assign_splits(
-            [SplitCandidate(i, row["category"], ItemSource.GENERATED) for i, row in zip(ids, rows, strict=True)],
-            ratio,
-            seed,
-        )
-        await self._repo.insert_items(
-            [
-                {
-                    "id": item_id,
-                    "dataset_version_id": version.id,
-                    "source": ItemSource.GENERATED,
-                    "review_status": ReviewStatus.APPROVED,
-                    "split": splits[item_id],
-                    "tags": [],
-                    "context": [],
-                    "extra": {},
-                    "position": position,
-                    **row,
-                }
-                for position, (item_id, row) in enumerate(zip(ids, rows, strict=True))
-            ]
-        )
+        items = [
+            {
+                "id": item_id,
+                "dataset_version_id": version.id,
+                "source": ItemSource.GENERATED,
+                "review_status": ReviewStatus.APPROVED,
+                "split": outcome.splits[item_id],
+                "tags": [],
+                "context": [],
+                "extra": {},
+                "position": position,
+                **row,
+            }
+            for position, (item_id, row) in enumerate(zip(ids, rows, strict=True))
+        ]
+        for item in items:
+            item["content_hash"] = case_content_hash(
+                item["inputs"], item["expected_output"], item["rubric"], item["context"]
+            )
+        await self._repo.insert_items(items)
         return version
+
+    async def _planned(self, project_id: uuid.UUID) -> tuple[int, float]:
+        min_effect = await resolved_min_effect(self._session, self._settings, project_id)
+        return minimum_test_cases(self._settings, min_effect), min_effect
+
+    async def _split(
+        self, project_id: uuid.UUID, candidates: list[SplitCandidate], texts: list[str], seed: int
+    ) -> SplitOutcome:
+        planned, _ = await self._planned(project_id)
+        mode = choose_split_mode(len(candidates), SPLIT_RATIOS[SplitMode.THREE](self._settings), planned)
+        ratios = SPLIT_RATIOS[mode](self._settings)
+        splits = assign_splits(candidates, ratios, seed)
+        vectors = await asyncio.to_thread(build_embedder(self._settings).embed, texts) if texts else []
+        groups = near_duplicate_groups(vectors, self._settings.dedupe_similarity)
+        merged, moved = merge_near_duplicates([c.id for c in candidates], splits, groups) if groups else (splits, 0)
+        return SplitOutcome(mode, ratios, merged, moved)
 
     async def _version(self, project_id: uuid.UUID, version_id: uuid.UUID, lock: bool = False) -> DatasetVersion:
         version = await self._repo.version(project_id, version_id, lock=lock)

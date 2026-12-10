@@ -322,6 +322,7 @@ class FakePlatform(FakeVerano):
                 "holdout": version["item_count"] * 3 // 10,
                 "optimize": version["item_count"] - version["item_count"] * 3 // 10,
             }
+            version["split_mode"] = "two"
             version["warnings"] = ["Only a few cases are held back for checks."] if version["item_count"] < 40 else []
             return httpx.Response(200, json=version)
         return error(404, "Not found.")

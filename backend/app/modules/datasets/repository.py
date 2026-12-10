@@ -179,11 +179,17 @@ class DatasetRepository:
     ) -> None:
         await self._session.execute(_scoped(delete(DatasetItem), version_id, where, ids))
 
-    async def set_splits(self, splits: dict[uuid.UUID, Split]) -> None:
-        for split in Split:
-            ids = [item_id for item_id, value in splits.items() if value is split]
-            if ids:
-                await self._session.execute(update(DatasetItem).where(DatasetItem.id.in_(ids)).values(split=split))
+    async def set_splits(self, splits: dict[uuid.UUID, Split], hashes: dict[uuid.UUID, str]) -> None:
+        rows = [{"id": item_id, "split": splits[item_id], "content_hash": hashes[item_id]} for item_id in splits]
+        await self._session.execute(update(DatasetItem), rows)
+
+    async def project_id_of_version(self, version_id: uuid.UUID) -> uuid.UUID:
+        query = (
+            select(Dataset.project_id)
+            .join(DatasetVersion, DatasetVersion.dataset_id == Dataset.id)
+            .where(DatasetVersion.id == version_id)
+        )
+        return (await self._session.execute(query)).scalar_one()
 
 
 Q = TypeVar("Q", Select[Any], Update, Delete)
