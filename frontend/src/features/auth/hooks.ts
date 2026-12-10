@@ -1,7 +1,8 @@
 /**
  * Auth hooks: whether sign-up is open, and the sign-in / sign-up mutations. A
  * successful sign-in stores the access token in memory (the refresh cookie is set by the
- * server) and clears any cached data from a previous user.
+ * server) and clears any cached data from a previous user. Approving a command-line
+ * sign-in code turns it into an API token for the terminal that asked.
  */
 "use client"
 
@@ -39,5 +40,14 @@ export function useSignUp() {
       queryClient.clear()
       setSession(session)
     },
+  })
+}
+
+export function useApproveCliRequest() {
+  return useMutation({
+    mutationFn: (user_code: string) =>
+      call(() =>
+        api.POST("/api/v1/auth/cli-requests/{user_code}/approve", { params: { path: { user_code } } }),
+      ),
   })
 }

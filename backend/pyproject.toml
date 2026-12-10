@@ -33,6 +33,9 @@ dependencies = [
     "jsonschema>=4",
     "numpy>=2.0",
     "opentelemetry-proto",
+    "prometheus-client>=0.21",
+    "opentelemetry-sdk>=1.45",
+    "opentelemetry-exporter-otlp-proto-http>=1.45",
 ]
 
 [dependency-groups]
@@ -102,6 +105,7 @@ markers = [
     "unit: pure domain tests, no I/O",
     "integration: real Postgres + Valkey via Testcontainers, mock provider",
     "ollama: needs a running local Ollama (opt-in, VERANO_TEST_OLLAMA=1)",
+    "simulation_full: the full-size statistics simulation (opt-in, VERANO_TEST_SIMULATION_FULL=1)",
     "timing: asserts how fast something is; run alone after the parallel tests (make test-all, ci-backend)",
     "auth", "projects", "registry", "gateway", "engine", "evaluation", "edge", "prompts", "datasets", "documents",
 ]

@@ -29,7 +29,12 @@ def build_gateway(container: Container, registry: RegistryService) -> GatewaySer
         settings.rate_limit_state_ttl_s,
     )
     return GatewayService(
-        registry, limiter, container.database.sessions, settings, warmth=ValkeyCacheWarmth(container.valkey)
+        registry,
+        limiter,
+        container.database.sessions,
+        settings,
+        warmth=ValkeyCacheWarmth(container.valkey),
+        metrics=container.metrics,
     )
 
 

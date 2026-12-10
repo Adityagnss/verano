@@ -6,6 +6,7 @@ killed, for example by the parse time limit.
 """
 
 import uuid
+from functools import partial
 
 from app.core.container import Container
 from app.core.jobs import job
@@ -25,17 +26,17 @@ async def profile_file(container: Container, file_id: str) -> None:
 
 
 @job("datasets.attach_file", time_limit_setting="file_parse_timeout_s", on_failure=_failed)
-async def attach_file(container: Container, file_id: str) -> None:
+async def attach_file(container: Container, file_id: str, scrub_pii: bool | None = None) -> None:
     async with container.database.sessions() as session:
         processor = FileProcessor.from_container(session, container)
-        await processor.run("import", uuid.UUID(file_id), processor.attach)
+        await processor.run("import", uuid.UUID(file_id), partial(processor.attach, scrub_pii=scrub_pii))
 
 
 @job("datasets.attach_rows", time_limit_setting="file_parse_timeout_s", on_failure=_failed)
-async def attach_rows(container: Container, file_id: str) -> None:
+async def attach_rows(container: Container, file_id: str, scrub_pii: bool | None = None) -> None:
     async with container.database.sessions() as session:
         processor = FileProcessor.from_container(session, container)
-        await processor.run("import", uuid.UUID(file_id), processor.attach_rows)
+        await processor.run("import", uuid.UUID(file_id), partial(processor.attach_rows, scrub_pii=scrub_pii))
 
 
 @job("datasets.validate_file", time_limit_setting="file_parse_timeout_s", on_failure=_failed)
@@ -46,7 +47,7 @@ async def validate_file(container: Container, file_id: str) -> None:
 
 
 @job("datasets.import_file", time_limit_setting="file_parse_timeout_s", on_failure=_failed)
-async def import_file(container: Container, file_id: str) -> None:
+async def import_file(container: Container, file_id: str, scrub_pii: bool | None = None) -> None:
     async with container.database.sessions() as session:
         processor = FileProcessor.from_container(session, container)
-        await processor.run("import", uuid.UUID(file_id), processor.import_rows)
+        await processor.run("import", uuid.UUID(file_id), partial(processor.import_rows, scrub_pii=scrub_pii))

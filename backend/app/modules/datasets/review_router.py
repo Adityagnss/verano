@@ -1,7 +1,8 @@
 """
 Review & Approve HTTP routes (DEVELOPMENT.md 2.4): the current dataset version and its
 summary, the case table (filter by source, category, review status or split), adding,
-editing and deleting cases, bulk-approving drafts, and approving the version.
+editing and deleting cases, bulk-approving drafts, and approving the version (optionally with a split seed, to
+reproduce a split).
 """
 
 import uuid
@@ -13,6 +14,7 @@ from app.core.pagination import Page, PageDep
 from app.core.security import CurrentPrincipal
 from app.modules.datasets.dependencies import DatasetServiceDep
 from app.modules.datasets.schemas import (
+    ApproveRequest,
     BulkApprove,
     DatasetVersionOut,
     ItemCreate,
@@ -85,6 +87,10 @@ async def approve_drafts(
 
 @router.post(f"{VERSION}/approve")
 async def approve_version(
-    version_id: uuid.UUID, project: ProjectScope, principal: CurrentPrincipal, service: DatasetServiceDep
+    version_id: uuid.UUID,
+    project: ProjectScope,
+    principal: CurrentPrincipal,
+    service: DatasetServiceDep,
+    body: ApproveRequest | None = None,
 ) -> DatasetVersionOut:
-    return await service.approve(project.id, version_id, principal)
+    return await service.approve(project.id, version_id, principal, body.split_seed if body else None)

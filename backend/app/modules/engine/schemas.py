@@ -38,6 +38,7 @@ class RunStatus(StrEnum):
 class SplitScope(StrEnum):
     ALL = "all"
     OPTIMIZE = "optimize"
+    VALIDATE = "validate"
     HOLDOUT = "holdout"
 
 

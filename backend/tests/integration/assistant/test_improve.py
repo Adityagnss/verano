@@ -1,9 +1,9 @@
 """
 Integration test for Improve on the mock provider: failures on the optimize split are
-grouped into named clusters, 3 candidates are tested on the optimize split, the best is
-confirmed on the holdout split, the verdict is honest (echo never improves), candidates
-never become the prompt's latest version, and no holdout case reaches the improvement
-model.
+grouped into named clusters, 3 candidates are tested on the optimize split, a round is chosen without ever touching
+the test set (echo never improves, so nothing is chosen and the test set stays unused), candidates never become the
+prompt's latest version, nothing is accepted without the test-set check, and no holdout case reaches the improvement
+model. Round choice, the final test and the Accept gate with a winner are in `test_improve_rounds.py`.
 """
 
 import uuid
@@ -16,10 +16,10 @@ from sqlalchemy import select
 from app.core.container import Container
 from app.core.jobs import InlineJobQueue
 from app.modules.assistant.models import OptimizationSession, PromptCandidate
-from app.modules.assistant.pipeline import ImprovementPipeline
+from app.modules.assistant.pipeline import NO_VALIDATED_WINNER, ImprovementPipeline
 from app.modules.assistant.schemas import CandidateOutcome
 from app.modules.gateway.models import LLMCall
-from tests.helpers import Session, approved_project, approved_project_with_cases
+from tests.helpers import Session, approved_project
 
 pytestmark = [pytest.mark.integration]
 
@@ -50,27 +50,21 @@ async def test_improve_uses_only_optimize_failures_and_reports_honestly(
     assert result["clusters"][0]["rule_tag"] == "format_broken"
     assert len(result["candidates"]) == 3
     assert all(c["optimize_experiment_id"] and c["diff"].startswith("--- current") for c in result["candidates"])
-    confirmed = [c for c in result["candidates"] if c["holdout_experiment_id"]]
-    assert len(confirmed) == 1
+    assert all(c["holdout_experiment_id"] is None and c["outcome"] == "not_better" for c in result["candidates"])
+    assert result["message"] == NO_VALIDATED_WINNER
+    assert result["final_candidate_id"] is None and result["versus_first"] is None
     for candidate in result["candidates"]:
         scored = (
             await client.get(f"{base}/experiments/{candidate['optimize_experiment_id']}", headers=session.headers)
         ).json()
         assert scored["evaluator_set_version_id"] == experiment["evaluator_set_version_id"]
-    assert confirmed[0]["outcome"] == "not_better"
-    assert result["message"].startswith("Not proven")
     prompt_id = before["prompt_id"]
     listed = (await client.get(f"{base}/prompts/{prompt_id}/versions", headers=session.headers)).json()["items"]
     assert [v["id"] for v in listed] == [before["id"]]  # candidates are not saved versions
-    proof = confirmed[0]["verdict"]
-    assert proof["reason"] == "too_few_cases"
-    assert proof["minimum_cases"] == 15
-    assert proof["message"] == result["message"]
-    assert proof["comparison"]["cases"] < 15
 
     after = (await client.get(f"{base}/prompts", headers=session.headers)).json()["items"][0]["latest_version"]
     assert after["id"] == before["id"]
-    accept = f"{base}/improvements/{result['id']}/candidates/{confirmed[0]['id']}/accept"
+    accept = f"{base}/improvements/{result['id']}/candidates/{result['candidates'][0]['id']}/accept"
     assert (await client.post(accept, headers=session.headers)).status_code == 409
 
     version_id = experiment["dataset_version_id"]
@@ -99,57 +93,6 @@ async def improve(
     )
     result: dict[str, Any] = latest.json()
     return result
-
-
-async def test_enough_holdout_cases_and_no_real_gain_is_not_proven_with_the_numbers(
-    client: httpx.AsyncClient,
-    session: Session,
-    jobs: InlineJobQueue,
-    container: Container,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(container.settings, "dataset_min_holdout", 10)
-    base = f"/api/v1/projects/{session.project_id}"
-    models = await approved_project_with_cases(client, session, jobs, count=40)
-    body = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}
-    experiment = (await client.post(f"{base}/experiments", json=body, headers=session.headers)).json()
-    await jobs.drain()
-    result = await improve(client, session, jobs, experiment["id"])
-    chosen = next(c for c in result["candidates"] if c["holdout_experiment_id"])
-    proof = chosen["verdict"]
-    assert proof["reason"] == "not_proven"
-    assert proof["comparison"]["cases"] >= 10
-    assert proof["comparison"]["label"] == "no clear difference"
-    assert proof["comparison"]["difference"] == pytest.approx(0.0)
-    assert "within chance" in result["message"]
-    accept = f"{base}/improvements/{result['id']}/candidates/{chosen['id']}/accept"
-    refused = await client.post(accept, headers=session.headers)
-    assert refused.status_code == 409
-
-
-async def test_only_a_proven_candidate_can_be_accepted_and_it_becomes_a_new_prompt_version(
-    client: httpx.AsyncClient, session: Session, jobs: InlineJobQueue, container: Container
-) -> None:
-    base = f"/api/v1/projects/{session.project_id}"
-    models = await approved_project(client, session, jobs)
-    body = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}
-    experiment = (await client.post(f"{base}/experiments", json=body, headers=session.headers)).json()
-    await jobs.drain()
-    before = (await client.get(f"{base}/prompts", headers=session.headers)).json()["items"][0]["latest_version"]
-    result = await improve(client, session, jobs, experiment["id"])
-    chosen = next(c for c in result["candidates"] if c["holdout_experiment_id"])
-    accept = f"{base}/improvements/{result['id']}/candidates/{chosen['id']}/accept"
-    assert (await client.post(accept, headers=session.headers)).status_code == 409
-    async with container.database.sessions() as db:
-        row = await db.get(PromptCandidate, uuid.UUID(chosen["id"]))
-        assert row is not None
-        row.outcome = CandidateOutcome.BETTER
-        await db.commit()
-    accepted = await client.post(accept, headers=session.headers)
-    assert accepted.status_code == 200, accepted.text
-    prompt = (await client.get(f"{base}/prompts", headers=session.headers)).json()["items"][0]["latest_version"]
-    assert prompt["id"] != before["id"]
-    assert prompt["change_reason"].startswith("Accepted improvement")
 
 
 async def test_improve_can_start_again_with_a_chosen_writer_model(
@@ -240,7 +183,8 @@ async def test_a_stopped_improvement_keeps_everything_and_continues_where_it_lef
         row.stage = "testing"
         candidate.optimize_experiment_id = None
         for other in (await db.scalars(select(PromptCandidate).where(PromptCandidate.session_id == row.id))).all():
-            other.holdout_experiment_id = None  # no candidate has reached the holdout yet
+            other.holdout_experiment_id = None  # no candidate has reached validation yet
+            other.metrics = None
             other.outcome = CandidateOutcome.PENDING
         await db.commit()
     response = await client.post(f"{base}/improvements/{sid}/stop", headers=session.headers)
@@ -318,3 +262,32 @@ async def test_history_lists_improvements_and_a_candidate_is_saved_and_tested_in
     assert again.status_code == 200
     versions = (await client.get(f"{base}/prompts/{prompt['id']}/versions", headers=session.headers)).json()["items"]
     assert len(versions) == 2
+
+
+async def test_a_used_test_set_refuses_improve_unless_reuse_is_chosen(
+    client: httpx.AsyncClient, session: Session, jobs: InlineJobQueue
+) -> None:
+    base = f"/api/v1/projects/{session.project_id}"
+    models = await approved_project(client, session, jobs)
+    body = {"models": [{"model_profile_id": models["echo"], "runs": 1}]}
+    ids = [
+        (await client.post(f"{base}/experiments", json=body, headers=session.headers)).json()["id"] for _ in range(2)
+    ]
+    await jobs.drain()
+    compared = await client.get(
+        f"{base}/experiments/{ids[0]}/compare", params={"against": ids[1]}, headers=session.headers
+    )
+    assert compared.status_code == 200, compared.text
+
+    refused = await client.post(f"{base}/improvements", json={"experiment_id": ids[0]}, headers=session.headers)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "test_set_used"
+    assert refused.json()["error"]["details"]["uses_before"] == 1
+
+    chosen = {"experiment_id": ids[0], "reuse_test_set": True}
+    started = await client.post(f"{base}/improvements", json=chosen, headers=session.headers)
+    assert started.status_code == 202, started.text
+    await jobs.drain()
+    shown = (await client.get(f"{base}/improvements/{started.json()['id']}", headers=session.headers)).json()
+    assert shown["test_set"]["reused"] is True
+    assert shown["test_set"]["uses_before"] == 1

@@ -1,4 +1,4 @@
-/** Improve hooks: the latest session for an experiment (polled while it works), starting one, and accepting a candidate. */
+/** Improve hooks: the latest session for an experiment (polled while it works), starting one (optionally on a reused test set), and accepting a candidate. */
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, call } from "@/lib/api/client"
 import type { JudgeChoice } from "@/lib/api/types"
 
-const WORKING = new Set(["analyzing", "quick", "testing", "confirming"])
+const WORKING = new Set(["analyzing", "quick", "testing", "confirming", "final_test"])
 
 function path(projectId: string) {
   return { path: { project_id: projectId } }
@@ -34,11 +34,19 @@ function useInvalidate(projectId: string) {
 export function useStartImprove(projectId: string) {
   const invalidate = useInvalidate(projectId)
   return useMutation({
-    mutationFn: ({ experimentId, writer }: { experimentId: string; writer: JudgeChoice | null }) =>
+    mutationFn: ({
+      experimentId,
+      writer,
+      reuseTestSet = false,
+    }: {
+      experimentId: string
+      writer: JudgeChoice | null
+      reuseTestSet?: boolean
+    }) =>
       call(() =>
         api.POST("/api/v1/projects/{project_id}/improvements", {
           params: path(projectId),
-          body: { experiment_id: experimentId, writer },
+          body: { experiment_id: experimentId, writer, reuse_test_set: reuseTestSet },
         }),
       ),
     onSettled: invalidate,

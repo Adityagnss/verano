@@ -9,6 +9,7 @@ travel only in the httpOnly cookie set by the router. Roles and token scopes are
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -162,3 +163,39 @@ class VerifyEmailRequest(BaseModel):
 
 class OidcStart(BaseModel):
     authorization_url: str
+
+
+class CliRequestCreate(BaseModel):
+    token_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("token_name")
+    @classmethod
+    def _trimmed(cls, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("Give the token a name.")
+        return name
+
+
+class CliRequestOut(BaseModel):
+    device_code: str = Field(repr=False)
+    user_code: str
+    verification_url: str
+    interval: int
+    expires_in: int
+
+
+class CliTokenRequest(BaseModel):
+    device_code: str = Field(min_length=20, max_length=200, repr=False)
+
+
+class CliTokenOut(BaseModel):
+    status: Literal["pending", "approved"]
+    token: str | None = Field(default=None, repr=False)
+    token_id: uuid.UUID | None = None
+    email: str | None = None
+
+
+class CliApprovalOut(BaseModel):
+    token_name: str
+    expires_at: datetime | None

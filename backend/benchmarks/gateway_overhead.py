@@ -85,7 +85,9 @@ async def main() -> None:
             )
             issued = await auth.signup(SignupRequest(email=email, password="benchmark-password", name="Bench"), "bench")
             principal = Principal(user_id=issued.body.user.id)
-            project = await ProjectService(db, auth).create(principal, ProjectCreate(name="Gateway benchmark"))
+            project = await ProjectService(db, auth, settings).create(
+                principal, ProjectCreate(name="Gateway benchmark")
+            )
             created.extend([project.organization_id, principal.user_id])
             registry = RegistryService(db, container)
             credential = await registry.add_credential(project, principal, CredentialCreate(provider="mock"))

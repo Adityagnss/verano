@@ -82,10 +82,13 @@ export function CandidateCard({
                   : "neutral"
             }
           >
-            {candidate.outcome === "not_better" &&
-            (candidate.verdict?.reason === "not_proven" || candidate.verdict?.reason === "too_few_cases")
-              ? IMPROVE_COPY.outcome.not_proven
-              : IMPROVE_COPY.outcome[candidate.outcome]}
+            {candidate.outcome === "accepted"
+              ? IMPROVE_COPY.outcome.accepted
+              : (candidate.label ??
+                (candidate.outcome === "not_better" &&
+                (candidate.verdict?.reason === "not_proven" || candidate.verdict?.reason === "too_few_cases")
+                  ? IMPROVE_COPY.outcome.not_proven
+                  : IMPROVE_COPY.outcome[candidate.outcome]))}
           </StatusBadge>
         </CardAction>
       </CardHeader>

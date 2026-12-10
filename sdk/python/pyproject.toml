@@ -23,8 +23,9 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/verano/verano"
-Changelog = "https://github.com/verano/verano/blob/main/sdk/python/CHANGELOG.md"
+Homepage = "https://adityagnss.github.io/verano/guides/fetch-prompts-with-the-sdks"
+Repository = "https://github.com/Adityagnss/verano"
+Changelog = "https://github.com/Adityagnss/verano/blob/main/sdk/python/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]

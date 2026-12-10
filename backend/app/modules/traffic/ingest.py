@@ -26,18 +26,16 @@ from app.core.config import Settings
 from app.core.container import Container
 from app.core.errors import AppError, AuthenticationFailed, ValidationFailed
 from app.core.ids import uuid7
+from app.core.pii import ScrubConfig, scrub_text, scrub_value
 from app.core.registry import load_plugins
 from app.core.security import digest_token, utcnow
 from app.modules.traffic import plugins as plugin_package
 from app.modules.traffic.config import effective_config, scrub_of
 from app.modules.traffic.domain import (
     ParseResult,
-    ScrubConfig,
     TraceRecord,
     bound_meta,
     clip,
-    scrub_text,
-    scrub_value,
     topic_hash,
 )
 from app.modules.traffic.models import TrafficToken

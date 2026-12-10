@@ -54,7 +54,7 @@ test("compare results: summary, compare models, answers, runs and details", asyn
   }
   await page.getByRole("button", { name: "Approve test cases" }).click()
   await expect(page.getByText("Test cases approved (version 1)").first()).toBeVisible()
-  await expect(page.getByText(/held back to check the result/)).toBeVisible()
+  await expect(page.getByText(/(Three|Two) splits: \d+ to improve on/)).toBeVisible()
 
   await goToPage(page, /^Run the test/)
   await page.getByRole("button", { name: "Start experiment" }).click()

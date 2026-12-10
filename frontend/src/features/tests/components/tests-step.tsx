@@ -15,6 +15,7 @@ import { ErrorMessage } from "@/components/common/error-message"
 import { PageActions } from "@/components/common/page-actions"
 import { Section } from "@/components/common/section"
 import { StatusBadge } from "@/components/common/status-badge"
+import { VERDICT_COPY } from "@/components/common/verdict-copy"
 import { PageIntro } from "@/components/common/page-intro"
 import { Summary } from "@/components/common/text-link"
 import { Button } from "@/components/ui/button"
@@ -48,21 +49,33 @@ import { EvaluatorCard } from "./evaluator-card"
 import { modelKey, TaskSpecCard } from "./task-spec-card"
 
 const DEFAULT_SIZE = 50
+const MAX_SPLIT_SEED = 2147483646
 const PAGE = ALL_PROJECT_PAGES.find((p) => p.key === "tests")!
 
 function Approved({ version }: { version: DatasetVersionOut }) {
+  const optimize = version.by_split.optimize ?? 0
+  const holdout = version.by_split.holdout ?? 0
+  const moved = version.near_duplicates_moved ?? 0
   return (
     <div className="bg-success-soft ring-success/25 text-success-strong flex items-start gap-3 rounded-xl p-4 ring-1">
       <CircleCheck className={cn("mt-0.5 size-5 shrink-0", SUCCESS_POP)} aria-hidden />
       <div className="text-sm">
         <p className="font-semibold">{TESTS_COPY.approvedTitle(version.version)}</p>
-        <p>{TESTS_COPY.split(version.by_split.optimize ?? 0, version.by_split.holdout ?? 0)}</p>
+        <p className="flex flex-wrap items-center gap-2">
+          {version.split_mode === "two"
+            ? TESTS_COPY.twoSplits(optimize, holdout)
+            : TESTS_COPY.threeSplits(optimize, version.by_split.validate ?? 0, holdout)}
+          {version.split_mode === "two" ? (
+            <StatusBadge tone="warning">{VERDICT_COPY.lowerTrust}</StatusBadge>
+          ) : null}
+        </p>
+        {moved > 0 ? <p>{TESTS_COPY.nearDuplicates(moved)}</p> : null}
       </div>
     </div>
   )
 }
 
-export function Counts({ total, drafts, heldBack }: { total: number; drafts: number; heldBack?: number }) {
+export function Counts({ total, drafts, testSet }: { total: number; drafts: number; testSet?: number }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label={TESTS_COPY.summaryLabel}>
       <StatusBadge tone="neutral">
@@ -76,9 +89,9 @@ export function Counts({ total, drafts, heldBack }: { total: number; drafts: num
       <StatusBadge tone="success">
         {TESTS_COPY.reviewed}: {total - drafts}
       </StatusBadge>
-      {heldBack ? (
+      {testSet ? (
         <StatusBadge tone="info">
-          {TESTS_COPY.heldBack}: {heldBack}
+          {TESTS_COPY.testSet}: {testSet}
         </StatusBadge>
       ) : null}
     </div>
@@ -99,6 +112,7 @@ export function TestsStep({ projectId }: { projectId: string }) {
   const [goldenOnly, setGoldenOnly] = useState(false)
   const [budget, setBudget] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  const [seed, setSeed] = useState("")
 
   const models = useMemo(() => suggestion.data?.candidates ?? [], [suggestion.data])
   const preferred = spec.data?.generator_credential_id
@@ -182,8 +196,12 @@ export function TestsStep({ projectId }: { projectId: string }) {
     setDraftId(null)
   }
 
+  const seedValue = seed.trim() === "" ? null : Number(seed)
+  const seedInvalid =
+    seedValue !== null && (!Number.isInteger(seedValue) || seedValue < 0 || seedValue > MAX_SPLIT_SEED)
+
   async function approve() {
-    await actions.approve.mutateAsync()
+    await actions.approve.mutateAsync(seedValue)
     toast.success(TESTS_COPY.approved)
   }
 
@@ -206,7 +224,7 @@ export function TestsStep({ projectId }: { projectId: string }) {
     <Button
       size="lg"
       onClick={() => void approve().catch(() => undefined)}
-      disabled={drafts > 0 || actions.approve.isPending}
+      disabled={drafts > 0 || seedInvalid || actions.approve.isPending}
     >
       {actions.approve.isPending ? TESTS_COPY.approving : TESTS_COPY.approve}
     </Button>
@@ -349,7 +367,7 @@ export function TestsStep({ projectId }: { projectId: string }) {
           number={frozen ? 2 : 3}
           title={TESTS_COPY.tableHeading}
           description={TESTS_COPY.reviewHint}
-          action={<Counts total={total} drafts={drafts} heldBack={current?.by_split.holdout} />}
+          action={<Counts total={total} drafts={drafts} testSet={current?.by_split.holdout} />}
         >
           {current.warnings.map((warning) => (
             <p
@@ -373,6 +391,25 @@ export function TestsStep({ projectId }: { projectId: string }) {
           summary={
             <div className="flex flex-col gap-1">
               {total > 0 ? <span>{TESTS_COPY.summary(total, drafts)}</span> : null}
+              {generated && total > 0 && !running && !frozen && spec.data ? (
+                <div className="flex max-w-xs flex-col gap-1">
+                  <Label htmlFor="split-seed">{TESTS_COPY.splitSeed}</Label>
+                  <Input
+                    id="split-seed"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={MAX_SPLIT_SEED}
+                    step={1}
+                    value={seed}
+                    aria-invalid={seedInvalid}
+                    onChange={(e) => setSeed(e.target.value)}
+                  />
+                  <span className={cn("text-xs", seedInvalid ? "text-danger-strong" : "text-text-muted")}>
+                    {seedInvalid ? TESTS_COPY.splitSeedInvalid(MAX_SPLIT_SEED) : TESTS_COPY.splitSeedHint}
+                  </span>
+                </div>
+              ) : null}
               <ErrorMessage error={actions.approve.error} />
             </div>
           }

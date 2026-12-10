@@ -1,7 +1,8 @@
 """
 Improve background jobs: analyze failures and start candidate tests (`assistant.improve`),
 carry on after Stop or a failure (`assistant.resume`), and move a session on when one of its
-candidate experiments has been scored (`assistant.advance`). Each checks the session's stage
+experiments has been scored: a candidate test, a validation run, or the one final test on the test set
+(`assistant.advance`). Each checks the session's stage
 first, so a repeated delivery does nothing twice, and a job that dies (an error, the time
 limit) leaves the session failed with the reason, never hanging on a stage.
 """

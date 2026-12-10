@@ -11,6 +11,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from app.core.container import SettingsDep
 from app.core.database import SessionDep
 from app.core.errors import NotFound
 from app.core.security import CurrentPrincipal
@@ -19,8 +20,8 @@ from app.modules.projects.schemas import ProjectOut
 from app.modules.projects.service import PROJECT_NOT_FOUND, ProjectService
 
 
-def get_project_service(session: SessionDep, auth: AuthServiceDep) -> ProjectService:
-    return ProjectService(session, auth)
+def get_project_service(session: SessionDep, auth: AuthServiceDep, settings: SettingsDep) -> ProjectService:
+    return ProjectService(session, auth, settings)
 
 
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]

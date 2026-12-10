@@ -3,7 +3,8 @@ Helpers shared by integration tests: sign-up, a signed-in project session, addin
 credential, loading recorded provider fixtures, the pinned image of a Compose service
 (docker-compose.yml is the one place image versions are written down), the label every
 test container carries (so `make clean` can remove Verano's leftovers and nothing else), and the file
-ingestion flow as a user drives it: create a prompt, upload, map, import.
+ingestion flow as a user drives it: create a prompt, upload, map, import, and a finished Improve session put where
+Accept is allowed.
 """
 
 import json
@@ -14,6 +15,14 @@ from typing import Any
 
 import httpx
 import yaml
+from sqlalchemy import update
+
+from app.core.config import Settings
+from app.core.container import Container
+from app.modules.assistant.models import OptimizationSession, PromptCandidate
+from app.modules.assistant.schemas import CandidateOutcome, Reason, VerdictOut
+from app.modules.evaluation.plan import build_plan
+from app.modules.evaluation.schemas import VerdictEvidence, VerdictLabel
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests/fixtures"
@@ -269,3 +278,50 @@ async def approved_project_with_cases(
     assert approved.status_code == 200, approved.text
     models = await client.get(f"{base}/models", params={"limit": 200}, headers=session.headers)
     return {**{m["model_name"]: m["id"] for m in models.json()["items"]}, "_dataset_version": started.json()["id"]}
+
+
+async def make_acceptable(container: Container, session_id: str, candidate_id: str) -> None:
+    """Put a finished Improve session where Accept is allowed: the candidate is the chosen final prompt and its
+    test-set verdict is "Proven better". For tests of what Accept does, not of how a session gets there."""
+    async with container.database.sessions() as db:
+        await db.execute(
+            update(PromptCandidate)
+            .where(PromptCandidate.id == uuid.UUID(candidate_id))
+            .values(outcome=CandidateOutcome.BETTER)
+        )
+        row = await db.get(OptimizationSession, uuid.UUID(session_id))
+        assert row is not None
+        plan = build_plan(Settings(), 0.05)
+        evidence = VerdictEvidence(
+            label=VerdictLabel.PROVEN_BETTER,
+            difference=0.2,
+            low=0.1,
+            high=0.3,
+            level=0.95,
+            cases=plan.planned_cases,
+            planned_cases=plan.planned_cases,
+            more_cases_needed=None,
+            effect_size_dz=None,
+            pass_rate_difference=None,
+            mcnemar_p=None,
+            achieved_power=None,
+            min_effect=plan.min_effect,
+            test_set_uses_before=0,
+            reused=False,
+            lower_trust=False,
+            comparisons=1,
+            plan=plan,
+        )
+        proof = VerdictOut(
+            reason=Reason.PROVEN,
+            message="Proven better.",
+            minimum_cases=plan.planned_cases,
+            comparison=None,
+            evidence=evidence,
+        )
+        row.summary = {
+            **(row.summary or {}),
+            "final_candidate_id": candidate_id,
+            "versus_first": proof.model_dump(mode="json"),
+        }
+        await db.commit()

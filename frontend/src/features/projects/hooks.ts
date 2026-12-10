@@ -25,14 +25,15 @@ export function useCreateProject() {
   })
 }
 
-export function useRenameProject(projectId: string) {
+/** Save a project's name and the smallest improvement worth proving (what its analysis plans are built from). */
+export function useUpdateProject(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (name: string) =>
+    mutationFn: (body: { name: string; min_effect: number }) =>
       call(() =>
         api.PATCH("/api/v1/projects/{project_id}", {
           params: { path: { project_id: projectId } },
-          body: { name },
+          body,
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects"] }),

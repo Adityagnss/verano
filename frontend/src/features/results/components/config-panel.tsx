@@ -16,6 +16,7 @@ import { LINK_CLASS } from "@/components/common/text-link"
 import type { ExperimentOut } from "@/lib/api/types"
 import { RESULTS_COPY } from "../copy"
 import { useReplication, useRerun } from "../hooks"
+import { SCOPE_NAMES } from "../screens-copy"
 import { comparisonText } from "./comparison-detail"
 import { CONFIG_LAYERS, formatParams, sameConfiguration, shortHash } from "@/lib/config"
 import { versionName } from "@/lib/format"
@@ -145,9 +146,7 @@ export function ConfigPanel({
                 : `Version ${c.prompt_version}`
               : "—"}
           </Item>
-          <Item label="Test cases">
-            {c.split_scope === "all" ? "All approved cases" : `${c.split_scope} part only`}
-          </Item>
+          <Item label="Test cases">{SCOPE_NAMES[c.split_scope] ?? c.split_scope}</Item>
           <Item label="Judge model">{c.judge_model ?? "None (no judged checks)"}</Item>
           <Item label="Models">
             <ul className="flex flex-col gap-1.5">

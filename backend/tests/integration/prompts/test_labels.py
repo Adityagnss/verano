@@ -13,10 +13,8 @@ from sqlalchemy import update
 
 from app.core.container import Container
 from app.core.jobs import InlineJobQueue
-from app.modules.assistant.models import PromptCandidate
-from app.modules.assistant.schemas import CandidateOutcome
 from app.modules.prompts.models import PromptVersion
-from tests.helpers import Session, approved_project, base
+from tests.helpers import Session, approved_project, base, make_acceptable
 
 pytestmark = [pytest.mark.integration, pytest.mark.prompts]
 
@@ -150,14 +148,8 @@ async def test_accept_moves_a_label_only_when_the_prompt_asks_for_it(
         return result
 
     async def accept(result: dict[str, Any]) -> dict[str, Any]:
-        chosen = next(c for c in result["candidates"] if c["holdout_experiment_id"])
-        async with container.database.sessions() as db:
-            await db.execute(
-                update(PromptCandidate)
-                .where(PromptCandidate.id == uuid.UUID(chosen["id"]))
-                .values(outcome=CandidateOutcome.BETTER)
-            )
-            await db.commit()
+        chosen = result["candidates"][0]
+        await make_acceptable(container, result["id"], chosen["id"])
         done = await client.post(
             f"{base(session)}/improvements/{result['id']}/candidates/{chosen['id']}/accept", headers=session.headers
         )

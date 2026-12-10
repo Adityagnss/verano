@@ -67,7 +67,7 @@ Making the prompt better, with proof. 3 checks.
 | Check | What Verano does |
 |---|---|
 | **Rewrites the prompt for you** | Groups failures by reason, then writes better prompts in rounds. Tested on small real-model runs so far. |
-| **Confirms on cases it never saw** | Checks the best prompt on held-back cases with a statistical test, or says Not proven. |
+| **Confirms on cases it never saw** | Chooses between candidates on a validation part, then checks the final prompt once on a test set with a statistical test, and says which of six results it got. |
 | **A quick check before the full test** | A small fixed sample drops weak candidates first. Winners are chosen on quality against cost. |
 
 ## Spend safety
@@ -101,7 +101,7 @@ Attacks and guardrails. 2 checks.
 | Check | What Verano does |
 |---|---|
 | **Red teaming and guardrails** | Eight attack families mapped to the OWASP LLM Top 10: prompt injection, jailbreak, prompt leak, personal data and harmful content. A report, a CI gate and a runtime screen. A small set, not a security audit. |
-| **Security failures feed the optimizer** | Harden turns failed attacks into defensive instructions and tests them on held-back attacks. Not yet tried on a paid model. |
+| **Security failures feed the optimizer** | Harden turns failed attacks into defensive instructions and tests them on test-set attacks. Not yet tried on a paid model. |
 
 ## Developer workflow
 
@@ -116,5 +116,5 @@ Fit into how you build. 3 checks.
 ## Where it stands
 
 - The whole loop is built and runs. It has been tested on a built-in mock provider, recorded responses, free local models and, in small tests, real Claude models.
-- Those small tests could not yet prove an improved prompt, because the held-back set was too small (about 50 cases are needed), so Verano said "Not proven".
+- Those small tests could not yet prove an improved prompt, because the test set was smaller than the plan needs, so Verano said "Not enough data".
 - See [Integrations](/reference/integrations) for what has been checked against real tools, and [User journeys](/get-started/user-journeys) for how people use it.

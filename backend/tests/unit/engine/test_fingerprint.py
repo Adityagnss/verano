@@ -7,9 +7,11 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.engine.fingerprint import config_hash, model_settings
 from app.modules.engine.models import Experiment
 from app.modules.engine.schemas import ExperimentOrigin, ExperimentStatus, SplitScope
+from app.modules.evaluation.plan import build_plan
 
 pytestmark = pytest.mark.unit
 
@@ -110,3 +112,15 @@ def test_no_judge_is_a_setup_of_its_own() -> None:
     config = deepcopy(make().config)
     config["judge"] = None
     assert config_hash(make(config=config)) != config_hash(make())
+
+
+def test_the_analysis_plan_enters_the_config_hash_only_when_stored() -> None:
+    settings = Settings(_env_file=None)
+    without = make()
+    hashes = []
+    for min_effect in (0.03, 0.05):
+        config = deepcopy(without.config)
+        config["analysis_plan"] = build_plan(settings, min_effect).model_dump(mode="json")
+        hashes.append(config_hash(make(config=config)))
+    assert "analysis_plan" not in without.config
+    assert len({config_hash(without), *hashes}) == 3

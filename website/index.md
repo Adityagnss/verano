@@ -23,8 +23,8 @@ features:
     details: Every run shows a cost range and checks that the request fits each model before anything is spent. A budget cap holds because each call's cost is held before it is sent, and there is a stop button.
     link: /guides/control-cost
     linkText: Control cost
-  - title: Proof on held-back cases
-    details: A new prompt is written from one part of your data and checked on a held-back part it has never seen. It is called better only with a clear difference on enough cases, otherwise Verano shows the numbers and says Not proven.
+  - title: Proof on a test set
+    details: A new prompt is written from one part of your data, chosen on a validation part, and checked once on a test set it has never seen. It is called proven only with a clear difference on the number of cases planned for it, otherwise Verano shows the numbers and says why not.
     link: /guides/improve-a-prompt
     linkText: Improve a prompt
   - title: No code needed
@@ -70,7 +70,7 @@ features:
 <div class="ps">
 <div class="ps-head" aria-hidden="true"><span>What happens today</span><span>What people expect</span><span>What Verano does</span></div>
 <div class="ps-row"><p class="ps-today"><b>What happens today</b>A prompt is changed after checking 3 examples by eye.</p><p class="ps-want"><b>What people expect</b>A real test on my own cases.</p><p class="ps-fix"><b>What Verano does</b>Runs the prompt on cases you approve, several times for each model.</p></div>
-<div class="ps-row"><p class="ps-today"><b>What happens today</b>A lucky win looks the same as a real win.</p><p class="ps-want"><b>What people expect</b>Proof, not a feeling.</p><p class="ps-fix"><b>What Verano does</b>Checks on held-back cases. No clear win means "Not proven".</p></div>
+<div class="ps-row"><p class="ps-today"><b>What happens today</b>A lucky win looks the same as a real win.</p><p class="ps-want"><b>What people expect</b>Proof, not a feeling.</p><p class="ps-fix"><b>What Verano does</b>Checks once on a test set. No clear win means it is not called proven.</p></div>
 <div class="ps-row"><p class="ps-today"><b>What happens today</b>Models and prices change every month.</p><p class="ps-want"><b>What people expect</b>The best model for my money.</p><p class="ps-fix"><b>What Verano does</b>Compares quality, cost, speed and consistency side by side.</p></div>
 <div class="ps-row"><p class="ps-today"><b>What happens today</b>Testing with paid models ends in a surprise bill.</p><p class="ps-want"><b>What people expect</b>Know the cost before I spend.</p><p class="ps-fix"><b>What Verano does</b>Shows the cost first. Budget cap and a Stop button.</p></div>
 <div class="ps-row"><p class="ps-today"><b>What happens today</b>A prompt edit breaks something and nobody notices.</p><p class="ps-want"><b>What people expect</b>Catch it before users do.</p><p class="ps-fix"><b>What Verano does</b>Fails the pull request. Alerts on live traffic.</p></div>
@@ -103,10 +103,10 @@ See how people use it: [user journeys](/get-started/user-journeys), eight common
 <li><strong>Run</strong>The cost is shown first. Each model answers each case more than once.</li>
 <li><strong>Compare</strong>Quality, cost, speed and consistency side by side, with the reasons for each score.</li>
 <li><strong>Improve</strong>Better prompts are written from the cases the prompt fails, in rounds.</li>
-<li><strong>Check</strong>The best one is tested on held-back cases it never saw while it was written.</li>
+<li><strong>Check</strong>The final prompt is tested once on a test set it never saw while it was written.</li>
 <li class="end">
-<div class="verdict ok"><strong>Proven</strong>A clear win on the held-back cases. You see the numbers and can save the prompt.</div>
-<div class="verdict no"><strong>Not proven</strong>No clear win, or too few cases. Verano says so and shows the numbers, instead of calling it better.</div>
+<div class="verdict ok"><strong>Proven better</strong>A clear win on a fresh test set. You see the numbers and can save the prompt.</div>
+<div class="verdict no"><strong>Not proven</strong>Better on a reused test set, better but small, no clear difference, worse, or not enough data. Verano names which one and shows the numbers, instead of calling it better.</div>
 </li>
 </ol>
 
@@ -138,7 +138,7 @@ make env && make up
 </div>
 
 <div class="honest">
-<strong>Where it stands.</strong> The whole loop is built and runs. It has been tested on a built-in mock provider, recorded responses, free local models and, in small tests, real Claude models. Those tests could not yet prove an improved prompt, because the held-back set was too small (about 50 test cases are needed), so Verano said "Not proven". Everything on this site describes what is in the repository today.
+<strong>Where it stands.</strong> The whole loop is built and runs. It has been tested on a built-in mock provider, recorded responses, free local models and, in small tests, real Claude models. Those tests could not yet prove an improved prompt, because the test set was smaller than the plan needs, so Verano said "Not enough data". Everything on this site describes what is in the repository today.
 </div>
 
 <div class="author">

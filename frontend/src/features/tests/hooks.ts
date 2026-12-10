@@ -217,9 +217,12 @@ export function useVersionActions(projectId: string, versionId: string) {
       onSettled: invalidate,
     }),
     approve: useMutation({
-      mutationFn: () =>
+      mutationFn: (splitSeed: number | null) =>
         call(() =>
-          api.POST("/api/v1/projects/{project_id}/dataset-versions/{version_id}/approve", { params }),
+          api.POST("/api/v1/projects/{project_id}/dataset-versions/{version_id}/approve", {
+            params,
+            body: splitSeed === null ? undefined : { split_seed: splitSeed },
+          }),
         ),
       onSettled: invalidate,
     }),

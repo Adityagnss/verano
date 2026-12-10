@@ -24,7 +24,7 @@ from app.modules.datasets.schemas import ItemSource, ReviewStatus
 from app.modules.datasets.service import DatasetService
 from app.modules.evaluation.repository import EvaluatorRepository
 from app.modules.generator.domain import case_text
-from app.modules.generator.plugins.embedders import build_embedder
+from app.modules.generator.plugins.embedders import request_embedder
 from app.modules.projects.schemas import ProjectOut
 from app.modules.traffic.config import FIELDS, effective_config, new_row
 from app.modules.traffic.domain import fold_duplicates
@@ -262,7 +262,7 @@ class TrafficService:
         empty = [t for t in chosen if t.case_made_at is None and not t.input_text.strip()]
         usable = [t for t in chosen if t.case_made_at is None and t.input_text.strip()]
         draft = await self._datasets.find_draft(project.id)
-        embedder = build_embedder(s)
+        embedder = request_embedder(s)
         known_texts: list[str] = []
         if draft is not None:
             existing = await self._datasets.items(draft.id)

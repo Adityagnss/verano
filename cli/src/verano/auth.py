@@ -1,7 +1,16 @@
-"""Signing in and API tokens: what `login`, `logout`, `whoami` and `token ...` do."""
+"""
+Signing in and API tokens: what `login`, `logout`, `whoami` and `token ...` do, and the
+browser sign-in `init` uses (find the server, show a code, wait for it to be approved).
+
+`SLEEP` and `CLOCK` are the waiting hooks of that sign-in; tests replace them so no test waits.
+"""
 
 import contextlib
+import os
 import sys
+import time
+import webbrowser
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import typer
@@ -10,16 +19,25 @@ from verano import ui
 from verano.client import ApiClient, token_name
 from verano.config import (
     DEFAULT_URL,
+    ENV_URL,
+    PROBE_TIMEOUT_S,
+    SERVER_CANDIDATES,
     Credentials,
     credentials_path,
     delete_credentials,
     load_credentials,
     normalize_url,
     save_credentials,
+    saved_url,
 )
 from verano.errors import CliError
 
 NOT_SIGNED_IN = CliError("You are not signed in.", "Run `verano login`, or set VERANO_API_TOKEN (and VERANO_URL).")
+EXPIRED = CliError(
+    "The sign-in code expired before it was approved.", "Run `verano init` again, or sign in with `verano login`."
+)
+SLEEP: Callable[[float], None] = time.sleep
+CLOCK: Callable[[], float] = time.monotonic
 
 
 def signed_in() -> Credentials:
@@ -188,3 +206,71 @@ def list_tokens() -> None:
 def revoke_token(token_id: str) -> None:
     client().delete(f"/auth/tokens/{token_id}")
     ui.ok("Token revoked.")
+
+
+def server_candidates(url: str | None, env: Mapping[str, str] | None = None) -> list[str]:
+    """Where to look for the server, most specific first, without repeats."""
+    env = os.environ if env is None else env
+    wanted = [url, env.get(ENV_URL), saved_url(env), *SERVER_CANDIDATES]
+    found: list[str] = []
+    for address in wanted:
+        if address and normalize_url(address) not in found:
+            found.append(normalize_url(address))
+    return found
+
+
+def find_server(url: str | None) -> str | None:
+    """The first candidate that answers like a Verano server. An address the user gave must work."""
+    explicit = url or os.environ.get(ENV_URL)
+    given = normalize_url(explicit) if explicit else None
+    for candidate in server_candidates(url):
+        try:
+            answer = ApiClient(candidate, timeout=PROBE_TIMEOUT_S).get("/auth/config")
+        except CliError:
+            if candidate == given:
+                raise
+            continue
+        if isinstance(answer, dict):
+            return candidate
+    return None
+
+
+def browser_sign_in(url: str, open_browser: bool) -> Credentials:
+    """Ask the server for a code, let the person approve it in the browser, and save the token."""
+    api = ApiClient(url)
+    started = api.post("/auth/cli-requests", {"token_name": token_name()})
+    ui.info(f"Open {started['verification_url']} and approve the code {started['user_code']}.")
+    if open_browser:
+        webbrowser.open(started["verification_url"])
+    deadline = CLOCK() + started["expires_in"]
+    while True:
+        SLEEP(started["interval"])
+        try:
+            answer = api.post("/auth/cli-requests/token", {"device_code": started["device_code"]})
+        except CliError as error:
+            if error.status == 404:
+                raise EXPIRED from error
+            raise
+        if answer["status"] == "approved":
+            credentials = Credentials(url, answer["token"], answer["email"], answer["token_id"])
+            path = save_credentials(credentials)
+            ui.ok(f"Signed in as {answer['email']}. Token saved to {path}.")
+            return credentials
+        if CLOCK() > deadline:
+            raise EXPIRED
+
+
+def connect(url: str | None, open_browser: bool) -> Credentials | None:
+    """The saved sign-in when it fits, else the browser sign-in against the server found; None when none answers."""
+    existing = load_credentials()
+    if existing and (url is None or normalize_url(url) == existing.url):
+        ui.info(f"Signed in to {existing.url}.")
+        return existing
+    server = find_server(url)
+    if server is None:
+        ui.warn(
+            "No Verano server answered at " + ", ".join(server_candidates(url)) + ". Start it with `make up`, "
+            "or pass --url. verano.yaml is written anyway; sign in later with `verano login`."
+        )
+        return None
+    return browser_sign_in(server, open_browser)

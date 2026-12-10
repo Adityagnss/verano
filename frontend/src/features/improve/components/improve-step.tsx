@@ -1,7 +1,7 @@
 /**
- * Step 7, Improve: why cases fail (named clusters), 3 candidate prompts with their diffs
- * and scores on the improving cases, the best one checked on held-back cases, then
- * "Accept as new version" when it is really better. When it isn't, the screen says so.
+ * Step 7, Improve: why cases fail (named clusters), 3 candidate prompts with their diffs and scores on the improving
+ * cases, the chosen one checked once on the test set, then "Accept as new version" when the test set proves it is
+ * better. A test set that was looked at before is only reused on purpose. When nothing is proven, the screen says so.
  */
 "use client"
 
@@ -13,7 +13,6 @@ import { toast } from "sonner"
 import { GateState } from "@/components/common/gate-state"
 import { Summary } from "@/components/common/text-link"
 import { ErrorMessage } from "@/components/common/error-message"
-import { ComparisonDetail } from "@/features/results/components/comparison-detail"
 import { PageActions } from "@/components/common/page-actions"
 import { DatasetWarnings } from "@/components/common/dataset-warnings"
 import { Section } from "@/components/common/section"
@@ -43,14 +42,15 @@ import { formatCost } from "@/lib/format"
 
 import { History } from "./history"
 import { CandidateCard, percent } from "./candidate-card"
+import { isTestSetUsed, ReuseTestSet } from "./reuse-test-set"
 import { ResultDialog } from "./result-dialog"
 import { SessionTree } from "./session-tree"
 import { StageTracker } from "./stage-tracker"
-import { VerdictCard } from "./verdict-card"
+import { VerdictCard, verdictKind } from "./verdict-card"
 
 const PAGE = ALL_PROJECT_PAGES.find((p) => p.key === "improve")!
 
-/** Improve tests 3 candidates on the 70% it improves on and re-checks the best on the 30% held back: about 2.4 runs. */
+/** Improve tests 3 candidates on the improve part, chooses on validation and checks the final prompt once on the test set: about 2.4 runs. */
 const COST_FACTOR = 2.4
 
 export function ImproveStep({ projectId, experimentId }: { projectId: string; experimentId: string | null }) {
@@ -71,14 +71,17 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
   const save = useSaveCandidate(projectId)
   const resume = useContinueImprove(projectId)
   const data = session.data ?? null
-  const winner = data?.candidates.find((c) => c.outcome === "better") ?? null
-  const confirmed = data?.candidates.find((c) => c.holdout_experiment_id) ?? null
+  const confirmed = data?.candidates.find((c) => c.id === data.final_candidate_id) ?? null
+  const evidence = data?.versus_first?.evidence ?? null
+  const winner =
+    confirmed?.outcome === "better" && evidence && verdictKind(evidence.label) === "better" ? confirmed : null
   const stopped = data?.stage === "failed" || data?.stage === "stopped"
   const running =
     data?.stage === "analyzing" ||
     data?.stage === "quick" ||
     data?.stage === "testing" ||
-    data?.stage === "confirming"
+    data?.stage === "confirming" ||
+    data?.stage === "final_test"
   const [writerKey, setWriterKey] = useState("")
   const writer = useChosenJudge(projectId, writerKey)
   const [decided, setDecided] = useState<string[]>(() => {
@@ -154,9 +157,9 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
       {IMPROVE_COPY.accept}
     </Button>
   )
-  const popUp =
-    data?.stage === "done" && winner !== null && winner.outcome === "better" && !decided.includes(winner.id)
+  const popUp = data?.stage === "done" && winner !== null && !decided.includes(winner.id)
   const better = data?.stage === "done" && winner !== null
+  const reuseAsked = isTestSetUsed(start.error) ? start.error : null
   const delta =
     confirmed?.holdout_quality !== null &&
     confirmed?.holdout_quality !== undefined &&
@@ -203,13 +206,20 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
         error={
           experiments.error ??
           session.error ??
-          start.error ??
+          (reuseAsked ? null : start.error) ??
           accept.error ??
           stop.error ??
           resume.error ??
           save.error
         }
       />
+      {reuseAsked && chosen ? (
+        <ReuseTestSet
+          error={reuseAsked}
+          pending={start.isPending}
+          onReuse={() => start.mutate({ ...start.variables!, experimentId: chosen, reuseTestSet: true })}
+        />
+      ) : null}
       {!data || stopped ? <DatasetWarnings projectId={projectId} /> : null}
       {viewId ? (
         <div className="bg-subtle ring-border flex items-center justify-between rounded-lg p-3 text-sm ring-1">
@@ -222,6 +232,14 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
         </div>
       ) : null}
       {data ? <StageTracker stage={data.stage} /> : null}
+      {data?.test_set ? (
+        <p className="text-text-secondary text-sm">
+          {data.test_set.reused
+            ? IMPROVE_COPY.testSetReused(data.test_set.uses_before)
+            : IMPROVE_COPY.testSetFresh}
+          {data.test_set.warning ? ` ${data.test_set.warning}` : ""}
+        </p>
+      ) : null}
       {data ? <SessionTree projectId={projectId} session={data} /> : null}
       {data && (data.message || running) ? (
         <div
@@ -323,19 +341,12 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
               value={delta === null ? "—" : `${delta >= 0 ? "+" : ""}${Math.round(delta * 100)}%`}
             />
           </div>
-          {confirmed.verdict ? (
+          {evidence ? (
             <VerdictCard
-              reason={confirmed.verdict.reason}
+              evidence={evidence}
               before={data?.baseline_holdout_quality}
               after={confirmed.holdout_quality}
-            >
-              <p className="text-sm font-semibold">
-                {IMPROVE_COPY.verdictHeading} {IMPROVE_COPY.reasons[confirmed.verdict.reason]}
-              </p>
-              {confirmed.verdict.comparison ? (
-                <ComparisonDetail comparison={confirmed.verdict.comparison} />
-              ) : null}
-            </VerdictCard>
+            />
           ) : null}
           {data ? (
             <div className="flex flex-col gap-2">
@@ -390,7 +401,7 @@ export function ImproveStep({ projectId, experimentId }: { projectId: string; ex
           !data && chosenCost > 0
             ? IMPROVE_COPY.costHint(formatCost(chosenCost * COST_FACTOR))
             : data && !winner && data.stage === "done"
-              ? confirmed?.verdict
+              ? evidence
                 ? IMPROVE_COPY.acceptOff
                 : IMPROVE_COPY.nothingToAccept
               : null

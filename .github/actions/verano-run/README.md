@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/verano-run        # or verano/run-action@v1 once published
+      - uses: ./.github/actions/verano-run        # or Adityagnss/verano/.github/actions/verano-run@action-v1 once a version is tagged
         with:
           server-url: https://verano.example.com
           token: ${{ secrets.VERANO_API_TOKEN }}

@@ -208,7 +208,7 @@ export function VersionsPanel({ projectId, finished: all }: { projectId: string;
                       . {m.fixed.length} {m.fixed.length === 1 ? "case" : "cases"} fixed, {m.broken.length}{" "}
                       {m.broken.length === 1 ? "case" : "cases"} broken.
                     </p>
-                    <ComparisonDetail comparison={c} />
+                    <ComparisonDetail comparison={c} evidence={m.evidence} />
                   </li>
                 )
               })}

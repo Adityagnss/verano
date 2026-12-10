@@ -12,6 +12,7 @@ extraction.
   current rate multiplicatively, and each success grows it back by a fraction of the
   ceiling.
 - `PendingCall` carries one logical call through its attempts and builds its record.
+- `CallTiming` splits one call's time into provider, rate-limit wait, retry backoff and the rest (Verano's own).
 No I/O; the service and plugins apply these decisions.
 """
 
@@ -223,6 +224,17 @@ def with_instruction(messages: list[Message], instruction: str, system_supported
     first_user = next(i for i, m in enumerate(messages) if m.role == "user")
     updated = Message(role="user", content=f"{messages[first_user].content}\n\n{instruction}")
     return [*messages[:first_user], updated, *messages[first_user + 1 :]]
+
+
+@dataclass
+class CallTiming:
+    began: float
+    provider_s: float = 0.0
+    waited_s: float = 0.0
+    backoff_s: float = 0.0
+
+    def overhead(self, now: float) -> float:
+        return max(0.0, now - self.began - self.provider_s - self.waited_s - self.backoff_s)
 
 
 @dataclass

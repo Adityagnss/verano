@@ -21,6 +21,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/cli-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Cli Request
+         * @description The command line asks for a sign-in code to show you; you approve it in the browser.
+         */
+        post: operations["start_cli_request_api_v1_auth_cli_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cli-requests/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poll Cli Request
+         * @description The command line asks whether its code was approved yet. The token is handed out once.
+         */
+        post: operations["poll_cli_request_api_v1_auth_cli_requests_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cli-requests/{user_code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Cli Request */
+        post: operations["approve_cli_request_api_v1_auth_cli_requests__user_code__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/config": {
         parameters: {
             query?: never;
@@ -549,7 +606,10 @@ export interface paths {
         delete: operations["delete_project_api_v1_projects__project_id__delete"];
         options?: never;
         head?: never;
-        /** Rename Project */
+        /**
+         * Rename Project
+         * @description Renames the project and/or sets its smallest gain worth proving.
+         */
         patch: operations["rename_project_api_v1_projects__project_id__patch"];
         trace?: never;
     };
@@ -638,6 +698,23 @@ export interface paths {
         put?: never;
         /** Try App */
         post: operations["try_app_api_v1_projects__project_id__apps__app_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Bundle */
+        post: operations["import_bundle_api_v1_projects__project_id__bundles_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1164,6 +1241,23 @@ export interface paths {
         post?: never;
         /** Delete Label */
         delete: operations["delete_label_api_v1_projects__project_id__experiments__experiment_id__answers__test_case_run_id__label_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/experiments/{experiment_id}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Bundle */
+        get: operations["export_bundle_api_v1_projects__project_id__experiments__experiment_id__bundle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3505,6 +3599,37 @@ export interface components {
             groups: components["schemas"]["GroupStats"][];
             totals: components["schemas"]["Totals"];
         };
+        /**
+         * AnalysisPlan
+         * @description What an experiment will measure and how it will be judged, written down before any answer is scored.
+         */
+        AnalysisPlan: {
+            /** Aggregation */
+            aggregation: string;
+            /** Alpha */
+            alpha: number;
+            /** Metric */
+            metric: string;
+            /** Min Effect */
+            min_effect: number;
+            /** Planned Cases */
+            planned_cases: number;
+            /** Power */
+            power: number;
+            /** Spread */
+            spread: number;
+            /**
+             * Spread Source
+             * @enum {string}
+             */
+            spread_source: "assumed" | "measured";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+        };
         /** AnswerDetail */
         AnswerDetail: {
             /** Finish Reason */
@@ -3891,6 +4016,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ApproveRequest */
+        ApproveRequest: {
+            /** Split Seed */
+            split_seed?: number | null;
+        };
         /** AssignOut */
         AssignOut: {
             /** Already Assigned */
@@ -4060,6 +4190,11 @@ export interface components {
             /** File */
             file: string;
             purpose: components["schemas"]["UploadPurpose"];
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
         };
         /** BulkApprove */
         BulkApprove: {
@@ -4073,6 +4208,205 @@ export interface components {
             category?: string | null;
             /** @default approved */
             status: components["schemas"]["CaseStatus"];
+        };
+        /** BundleCase */
+        BundleCase: {
+            /** Category */
+            category: string;
+            /** Content Hash */
+            content_hash: string;
+            data: components["schemas"]["CaseData"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            source: components["schemas"]["ItemSource"];
+            split: components["schemas"]["Split"];
+        };
+        /** BundleCaseResult */
+        BundleCaseResult: {
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            /**
+             * Model Profile Id
+             * Format: uuid
+             */
+            model_profile_id: string;
+            /** Passed */
+            passed: boolean;
+            /** Quality */
+            quality: number;
+        };
+        /** BundleDataset */
+        BundleDataset: {
+            /** Cases */
+            cases: components["schemas"]["BundleCase"][];
+            /** Cases Included */
+            cases_included: boolean;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Holdout Ratio */
+            holdout_ratio: number | null;
+            split_mode: components["schemas"]["SplitMode"] | null;
+            /** Split Seed */
+            split_seed: number | null;
+            task_spec?: components["schemas"]["TaskSpec"] | null;
+            /** Validate Ratio */
+            validate_ratio: number | null;
+            /** Version */
+            version: number;
+        };
+        /** BundleEvaluators */
+        BundleEvaluators: {
+            /** Checks */
+            checks: components["schemas"]["EvaluatorConfigIn"][];
+            /**
+             * Evaluator Set Version Id
+             * Format: uuid
+             */
+            evaluator_set_version_id: string;
+            judge: components["schemas"]["BundleJudge"] | null;
+        };
+        /** BundleExperiment */
+        BundleExperiment: {
+            /** Completed At */
+            completed_at: string | null;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /** Config Hash */
+            config_hash: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Optimization */
+            optimization: {
+                [key: string]: unknown;
+            };
+            origin: components["schemas"]["ExperimentOrigin"];
+            split_scope: components["schemas"]["SplitScope"];
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["ExperimentStatus"];
+        };
+        /** BundleImportOut */
+        BundleImportOut: {
+            /** Cases Matched */
+            cases_matched: boolean;
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /**
+             * Evaluator Set Version Id
+             * Format: uuid
+             */
+            evaluator_set_version_id: string;
+            /** Experiment Id */
+            experiment_id: string | null;
+            /**
+             * Prompt Version Id
+             * Format: uuid
+             */
+            prompt_version_id: string;
+        };
+        /** BundleJudge */
+        BundleJudge: {
+            /** Model */
+            model: string;
+            /** Version */
+            version: string | null;
+        };
+        /** BundleModel */
+        BundleModel: {
+            /** Model */
+            model: string;
+            /**
+             * Model Profile Id
+             * Format: uuid
+             */
+            model_profile_id: string;
+            /** Param Set */
+            param_set: string | null;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Price Version */
+            price_version: string | null;
+            /** Provider */
+            provider: string;
+            /** Reported Models */
+            reported_models: string[];
+            /** Runs */
+            runs: number;
+        };
+        /** BundlePrompt */
+        BundlePrompt: {
+            /**
+             * Prompt Version Id
+             * Format: uuid
+             */
+            prompt_version_id: string;
+            /** System Template */
+            system_template: string | null;
+            /** User Template */
+            user_template: string | null;
+            /** Version */
+            version: number;
+        };
+        /** BundleResults */
+        "BundleResults-Input": {
+            /** Against Experiment Id */
+            against_experiment_id: string | null;
+            /** Cases */
+            cases: components["schemas"]["BundleCaseResult"][];
+            /** Evaluation Run Id */
+            evaluation_run_id: string | null;
+            /** Models */
+            models: components["schemas"]["ModelMetricsOut-Input"][];
+            verdict: components["schemas"]["VerdictEvidence"] | null;
+        };
+        /** BundleResults */
+        "BundleResults-Output": {
+            /** Against Experiment Id */
+            against_experiment_id: string | null;
+            /** Cases */
+            cases: components["schemas"]["BundleCaseResult"][];
+            /** Evaluation Run Id */
+            evaluation_run_id: string | null;
+            /** Models */
+            models: components["schemas"]["ModelMetricsOut-Output"][];
+            verdict: components["schemas"]["VerdictEvidence"] | null;
+        };
+        /** BundleSeeds */
+        BundleSeeds: {
+            /** Sample Seed */
+            sample_seed: number | null;
+            /** Significance Seed */
+            significance_seed: number | null;
+            /** Split Seed */
+            split_seed: number | null;
+        };
+        /** BundleTestSet */
+        BundleTestSet: {
+            /** Reused */
+            reused: boolean;
+            /** Uses Before */
+            uses_before: number;
         };
         /** CacheShare */
         CacheShare: {
@@ -4273,6 +4607,19 @@ export interface components {
          * @enum {string}
          */
         CaseCategory: "happy_path" | "edge_case" | "tricky" | "format_stress" | "adversarial";
+        /** CaseData */
+        CaseData: {
+            /** Context */
+            context: unknown[];
+            /** Expected Output */
+            expected_output: string | null;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            };
+            /** Rubric */
+            rubric: unknown[] | null;
+        };
         /** CaseOut */
         CaseOut: {
             /** Attack */
@@ -4489,6 +4836,50 @@ export interface components {
             sample_inputs?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** CliApprovalOut */
+        CliApprovalOut: {
+            /** Expires At */
+            expires_at: string | null;
+            /** Token Name */
+            token_name: string;
+        };
+        /** CliRequestCreate */
+        CliRequestCreate: {
+            /** Token Name */
+            token_name: string;
+        };
+        /** CliRequestOut */
+        CliRequestOut: {
+            /** Device Code */
+            device_code: string;
+            /** Expires In */
+            expires_in: number;
+            /** Interval */
+            interval: number;
+            /** User Code */
+            user_code: string;
+            /** Verification Url */
+            verification_url: string;
+        };
+        /** CliTokenOut */
+        CliTokenOut: {
+            /** Email */
+            email?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved";
+            /** Token */
+            token?: string | null;
+            /** Token Id */
+            token_id?: string | null;
+        };
+        /** CliTokenRequest */
+        CliTokenRequest: {
+            /** Device Code */
+            device_code: string;
         };
         /** ClusterOut */
         ClusterOut: {
@@ -4902,11 +5293,16 @@ export interface components {
             id: string;
             /** Item Count */
             item_count: number;
+            /** Near Duplicates Moved */
+            near_duplicates_moved?: number | null;
+            split_mode?: components["schemas"]["SplitMode"] | null;
             /** Split Seed */
             split_seed: number | null;
             status: components["schemas"]["DatasetVersionStatus"];
             /** Task Spec Id */
             task_spec_id: string | null;
+            /** Validate Ratio */
+            validate_ratio?: number | null;
             /** Version */
             version: number;
             /** Warnings */
@@ -5163,14 +5559,76 @@ export interface components {
         EvidenceThresholdsOut: {
             /**
              * Clearly Better Min Cases
-             * @description Judged cases needed before two prompts can be called clearly different.
+             * @description Judged cases needed before two results can be called clearly different (the floor of every analysis plan).
              */
             clearly_better_min_cases: number;
             /**
              * Proven Min Holdout
-             * @description Held-back cases needed before an improvement can be called proven.
+             * @description Test-set cases the project's analysis plan needs before an improvement can be called proven.
              */
             proven_min_holdout: number;
+        };
+        /** ExperimentBundle */
+        "ExperimentBundle-Input": {
+            analysis_plan: components["schemas"]["AnalysisPlan"];
+            /**
+             * Bundle Version
+             * @default 1
+             * @constant
+             */
+            bundle_version: 1;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            dataset: components["schemas"]["BundleDataset"];
+            evaluators: components["schemas"]["BundleEvaluators"];
+            experiment: components["schemas"]["BundleExperiment"];
+            /**
+             * Kind
+             * @default verano.experiment
+             * @constant
+             */
+            kind: "verano.experiment";
+            /** Models */
+            models: components["schemas"]["BundleModel"][];
+            prompt: components["schemas"]["BundlePrompt"];
+            results: components["schemas"]["BundleResults-Input"];
+            seeds: components["schemas"]["BundleSeeds"];
+            test_set: components["schemas"]["BundleTestSet"];
+            verano: components["schemas"]["VeranoInfo"];
+        };
+        /** ExperimentBundle */
+        "ExperimentBundle-Output": {
+            analysis_plan: components["schemas"]["AnalysisPlan"];
+            /**
+             * Bundle Version
+             * @default 1
+             * @constant
+             */
+            bundle_version: 1;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            dataset: components["schemas"]["BundleDataset"];
+            evaluators: components["schemas"]["BundleEvaluators"];
+            experiment: components["schemas"]["BundleExperiment"];
+            /**
+             * Kind
+             * @default verano.experiment
+             * @constant
+             */
+            kind: "verano.experiment";
+            /** Models */
+            models: components["schemas"]["BundleModel"][];
+            prompt: components["schemas"]["BundlePrompt"];
+            results: components["schemas"]["BundleResults-Output"];
+            seeds: components["schemas"]["BundleSeeds"];
+            test_set: components["schemas"]["BundleTestSet"];
+            verano: components["schemas"]["VeranoInfo"];
         };
         /** ExperimentCreate */
         ExperimentCreate: {
@@ -5841,6 +6299,17 @@ export interface components {
             /** Truncated */
             truncated: number;
         };
+        /**
+         * ImportRequest
+         * @description Options for writing a validated golden set into the test cases.
+         */
+        ImportRequest: {
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
+        };
         /** ImproveRequest */
         ImproveRequest: {
             /** Budget Cap */
@@ -5854,6 +6323,11 @@ export interface components {
             population?: number | null;
             /** Quick Check */
             quick_check?: boolean | null;
+            /**
+             * Reuse Test Set
+             * @default false
+             */
+            reuse_test_set: boolean;
             /** Rounds */
             rounds?: number | null;
             /** Target Effect */
@@ -5933,6 +6407,7 @@ export interface components {
             /** Started Experiment Id */
             started_experiment_id?: string | null;
             status: components["schemas"]["OptimizationStatus"];
+            test_set?: components["schemas"]["TestSetUseOut"] | null;
             versus_first?: components["schemas"]["VerdictOut"] | null;
             /** Writer Model */
             writer_model?: string | null;
@@ -6598,7 +7073,44 @@ export interface components {
             output_tokens: number;
         };
         /** ModelMetricsOut */
-        ModelMetricsOut: {
+        "ModelMetricsOut-Input": {
+            /** Cases */
+            cases: number;
+            /** Compared Cases */
+            compared_cases: number;
+            /** Consistency */
+            consistency: number | null;
+            /** Cost */
+            cost: number | string | null;
+            /** Cost Per Call */
+            cost_per_call: number | string | null;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Judged Cases */
+            judged_cases: number;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Model */
+            model: string;
+            /**
+             * Model Profile Id
+             * Format: uuid
+             */
+            model_profile_id: string;
+            /** Pass Rate */
+            pass_rate: number | null;
+            /** Quality */
+            quality: number | null;
+            /** Stability */
+            stability: number | null;
+            /** Stable Cases */
+            stable_cases: number;
+            /** Unscored Cases */
+            unscored_cases: number;
+            vs_best?: components["schemas"]["ComparisonOut"] | null;
+        };
+        /** ModelMetricsOut */
+        "ModelMetricsOut-Output": {
             /** Cases */
             cases: number;
             /** Compared Cases */
@@ -7287,6 +7799,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Min Effect */
+            min_effect: number;
             /** Name */
             name: string;
             /**
@@ -7297,6 +7811,11 @@ export interface components {
         };
         /** ProjectRename */
         ProjectRename: {
+            /**
+             * Min Effect
+             * @description The smallest quality gain worth proving for this project.
+             */
+            min_effect?: number | null;
             /** Name */
             name: string;
         };
@@ -7569,7 +8088,7 @@ export interface components {
          * @description Why a candidate is or is not proven better than the current prompt.
          * @enum {string}
          */
-        Reason: "proven" | "worse" | "not_proven" | "too_few_cases" | "different_judge" | "unjudged";
+        Reason: "proven" | "worse" | "not_proven" | "too_few_cases" | "different_judge" | "unjudged" | "selected" | "not_selected";
         /** RegenerateRequest */
         RegenerateRequest: {
             category: components["schemas"]["CaseCategory"];
@@ -7698,7 +8217,7 @@ export interface components {
              */
             experiment_id: string;
             /** Models */
-            models: components["schemas"]["ModelMetricsOut"][];
+            models: components["schemas"]["ModelMetricsOut-Output"][];
         };
         /** ResumeRequest */
         ResumeRequest: {
@@ -8259,7 +8778,7 @@ export interface components {
          * SessionStage
          * @enum {string}
          */
-        SessionStage: "analyzing" | "testing" | "quick" | "confirming" | "done" | "failed" | "stopped";
+        SessionStage: "analyzing" | "testing" | "quick" | "confirming" | "final_test" | "done" | "failed" | "stopped";
         /** ShadowDecisionOut */
         ShadowDecisionOut: {
             /** Kind */
@@ -8370,12 +8889,17 @@ export interface components {
          * Split
          * @enum {string}
          */
-        Split: "optimize" | "holdout";
+        Split: "optimize" | "validate" | "holdout";
+        /**
+         * SplitMode
+         * @enum {string}
+         */
+        SplitMode: "three" | "two";
         /**
          * SplitScope
          * @enum {string}
          */
-        SplitScope: "all" | "optimize" | "holdout";
+        SplitScope: "all" | "optimize" | "validate" | "holdout";
         /** TaskSpec */
         TaskSpec: {
             /** Allowed Outputs */
@@ -8572,6 +9096,20 @@ export interface components {
             trace_id: string | null;
             /** Ttft Ms */
             ttft_ms: number | null;
+        };
+        /** TestSetUseOut */
+        TestSetUseOut: {
+            /**
+             * Dataset Version Id
+             * Format: uuid
+             */
+            dataset_version_id: string;
+            /** Reused */
+            reused: boolean;
+            /** Uses Before */
+            uses_before: number;
+            /** Warning */
+            warning?: string | null;
         };
         /** TokenCreate */
         TokenCreate: {
@@ -8949,17 +9487,75 @@ export interface components {
             category?: string | null;
             /** Expected Output */
             expected_output?: string | null;
+            /**
+             * Scrub Pii
+             * @description Remove emails, phone numbers and card numbers from the test cases this import writes. Leave it out to use the server setting VERANO_DATASET_IMPORT_SCRUB_PII.
+             */
+            scrub_pii?: boolean | null;
             /** Variables */
             variables: {
                 [key: string]: string;
             };
         };
+        /** VeranoInfo */
+        VeranoInfo: {
+            /** Commit */
+            commit: string | null;
+            /** Version */
+            version: string;
+        };
+        /**
+         * VerdictEvidence
+         * @description The verdict on one comparison with every number behind it, so the label can be checked.
+         */
+        VerdictEvidence: {
+            /** Achieved Power */
+            achieved_power: number | null;
+            /** Cases */
+            cases: number;
+            /** Comparisons */
+            comparisons: number;
+            /** Difference */
+            difference: number | null;
+            /** Effect Size Dz */
+            effect_size_dz: number | null;
+            /** High */
+            high: number | null;
+            label: components["schemas"]["VerdictLabel"];
+            /** Level */
+            level: number;
+            /** Low */
+            low: number | null;
+            /** Lower Trust */
+            lower_trust: boolean;
+            /** Mcnemar P */
+            mcnemar_p: number | null;
+            /** Min Effect */
+            min_effect: number;
+            /** More Cases Needed */
+            more_cases_needed: number | null;
+            /** Pass Rate Difference */
+            pass_rate_difference: number | null;
+            plan: components["schemas"]["AnalysisPlan"];
+            /** Planned Cases */
+            planned_cases: number;
+            /** Reused */
+            reused: boolean;
+            /** Test Set Uses Before */
+            test_set_uses_before: number;
+        };
+        /**
+         * VerdictLabel
+         * @enum {string}
+         */
+        VerdictLabel: "proven_better" | "better_on_reused_test_set" | "better_but_small" | "no_clear_difference" | "worse" | "not_enough_data";
         /**
          * VerdictOut
          * @description The evidence behind a candidate's outcome: the holdout comparison and the plain-words conclusion.
          */
         VerdictOut: {
             comparison: components["schemas"]["ComparisonOut"] | null;
+            evidence?: components["schemas"]["VerdictEvidence"] | null;
             /** Message */
             message: string;
             /** Minimum Cases */
@@ -9001,6 +9597,7 @@ export interface components {
             /** Broken */
             broken: string[];
             comparison: components["schemas"]["ComparisonOut"];
+            evidence?: components["schemas"]["VerdictEvidence"] | null;
             /** Fixed */
             fixed: string[];
             /** Model */
@@ -9049,6 +9646,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_cli_request_api_v1_auth_cli_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CliRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    poll_cli_request_api_v1_auth_cli_requests_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CliTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_cli_request_api_v1_auth_cli_requests__user_code__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CliApprovalOut"];
                 };
             };
             /** @description Validation Error */
@@ -10558,6 +11252,44 @@ export interface operations {
             };
         };
     };
+    import_bundle_api_v1_projects__project_id__bundles_post: {
+        parameters: {
+            query?: {
+                run?: boolean;
+                budget_cap?: number | string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentBundle-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     code_check_contract_api_v1_projects__project_id__code_checks_contract_get: {
         parameters: {
             query?: never;
@@ -10959,7 +11691,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11784,6 +12520,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_bundle_api_v1_projects__project_id__experiments__experiment_id__bundle_get: {
+        parameters: {
+            query?: {
+                include_cases?: boolean;
+                against?: string | null;
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentBundle-Output"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -13177,7 +13948,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

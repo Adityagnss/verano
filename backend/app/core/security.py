@@ -5,8 +5,9 @@ Security primitives: passwords, tokens, secret encryption and the request princi
 - Access tokens are short-lived HS256 JWTs carrying only the user id; the frontend keeps
   them in memory. Refresh tokens are opaque random strings; only their SHA-256 digest is
   stored, which is safe because they have 256 bits of entropy.
-- Provider API keys are encrypted with Fernet. `VERANO_MASTER_KEYS` holds one or more
-  comma-separated keys; the first encrypts, all decrypt, so keys can be rotated.
+- Provider API keys are encrypted with Fernet. The master keys come from `VERANO_MASTER_KEYS`
+  or the file `VERANO_MASTER_KEYS_FILE`, comma- or newline-separated; the first encrypts, all
+  decrypt, so keys can be rotated.
 `CurrentPrincipal` is the dependency every protected route uses.
 """
 
@@ -99,9 +100,11 @@ def digest_token(token: str) -> str:
 
 class SecretBox:
     def __init__(self, settings: Settings) -> None:
-        keys = [key.strip() for key in settings.master_keys.get_secret_value().split(",") if key.strip()]
+        keys = settings.master_key_list()
         if not keys:
-            raise ValueError("VERANO_MASTER_KEYS must contain at least one Fernet key")
+            raise ValueError(
+                "VERANO_MASTER_KEYS (or the file VERANO_MASTER_KEYS_FILE names) must contain at least one Fernet key"
+            )
         self._fernet = MultiFernet([Fernet(key) for key in keys])
 
     def encrypt(self, plaintext: str) -> bytes:

@@ -10,6 +10,7 @@ fence/prose stripping, Pydantic validation, one repair attempt with the validati
 then a clear `StructuredOutputError` that points at the recorded raw output. No other
 module parses model JSON.
 Records are written in their own session so spend is never lost with a caller's rollback.
+Each logical call opens one `llm.call` span (a retry is an event on it) and emits its metrics in one batch.
 """
 
 import asyncio
@@ -20,25 +21,43 @@ import secrets
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
+from opentelemetry.trace import Span, SpanKind, StatusCode
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.errors import AppError, CircuitOpen, ProviderError, RateLimited, StructuredOutputError
 from app.core.litellm_prices import price_version
+from app.core.metrics import (
+    BREAKER_OPEN,
+    BREAKER_OPENED,
+    GATEWAY_OVERHEAD,
+    LLM_CALLS,
+    LLM_COST,
+    LLM_RATE_LIMITED,
+    LLM_RETRIES,
+    RATE_LIMIT_WAIT,
+    MetricsSink,
+    NullMetricsSink,
+    Sample,
+    sample,
+)
 from app.core.security import utcnow
 from app.core.templates import render_system_prompt
 from app.core.tokens import count_tokens, estimate_tokens
-from app.modules.gateway.breaker import CircuitBreaker
+from app.core.tracing import tracer
+from app.modules.gateway.breaker import CircuitBreaker, CircuitState
 from app.modules.gateway.domain import (
     PASSTHROUGH_PARAMETERS,
     PER_MILLION,
     AdaptivePolicy,
     CachePlan,
+    CallTiming,
     FilteredParams,
     PendingCall,
     allowed_parameters,
@@ -79,6 +98,17 @@ DEFAULT_CACHE_TTL_S = 300
 DEFAULT_MIN_CACHE_PREFIX_TOKENS = 1024
 # A cache plan needs enough calls to repay the one that fills the cache
 MIN_CALLS_FOR_CACHE = 3
+CALL_SPAN = "llm.call"
+MS_PER_S = 1000
+
+
+@dataclass
+class CallObservation:
+    """What one logical call reports about itself: its time split, its metric samples and its span."""
+
+    timing: CallTiming
+    span: Span
+    samples: list[Sample] = field(default_factory=list)
 
 
 def breaker_for(settings: Settings) -> CircuitBreaker:
@@ -128,6 +158,7 @@ class GatewayService:
         spend: SpendGuard | None = None,
         breaker: CircuitBreaker | None = None,
         warmth: CacheWarmth | None = None,
+        metrics: MetricsSink | None = None,
     ) -> None:
         # Without a shared store the markers live in this process only (workers would not see each other's)
         self._warmth = warmth or _MEMORY_WARMTH
@@ -141,6 +172,7 @@ class GatewayService:
         self._jitter = jitter
         self._clock = clock
         self._breaker = breaker or breaker_for(settings)
+        self._metrics = metrics or NullMetricsSink()
 
     async def cache_plan(self, target: CallTarget, messages: list[Message], planned_calls: int) -> CachePlan:
         """Would sharing the leading system message across `planned_calls` calls pay off for this model?"""
@@ -311,7 +343,31 @@ class GatewayService:
         context: CallContext,
     ) -> LLMResult:
         await self._spend.check(context.project_id)
-        call = PendingCall(
+        call = self._pending(target, messages, filtered, purpose, context)
+        timing = CallTiming(began=time.perf_counter())
+        samples: list[Sample] = []
+        attributes = {
+            "verano.provider": target.provider,
+            "verano.model": target.profile.model_name,
+            "verano.purpose": purpose.value,
+        }
+        try:
+            with tracer().start_as_current_span(CALL_SPAN, kind=SpanKind.CLIENT, attributes=attributes) as span:
+                return await self._attempts(call, CallObservation(timing, span, samples))
+        finally:
+            overhead = timing.overhead(time.perf_counter())
+            samples.append(sample(GATEWAY_OVERHEAD, overhead, provider=target.provider))
+            await self._metrics.emit(*samples)
+
+    def _pending(
+        self,
+        target: CallTarget,
+        messages: list[Message],
+        filtered: FilteredParams,
+        purpose: CallPurpose,
+        context: CallContext,
+    ) -> PendingCall:
+        return PendingCall(
             target=target,
             messages=messages,
             filtered=filtered,
@@ -326,40 +382,95 @@ class GatewayService:
                 self._settings.token_estimate_chars_per_token,
             ),
         )
+
+    async def _attempts(self, call: PendingCall, seen: CallObservation) -> LLMResult:
+        provider = call.target.provider
         while True:
             call.attempts += 1
-            provider = target.provider
-            if not self._breaker.allow(provider):
-                refused = CircuitOpen(
-                    CIRCUIT_OPEN.format(
-                        provider=target.provider_display_name, seconds=round(self._breaker.retry_after(provider)) or 1
-                    ),
-                    retry_after_s=self._breaker.retry_after(provider),
-                )
-                raise refused
+            self._admit(call, seen)
             try:
-                response, latency_ms = await self._attempt(call)
+                response, latency_ms, waited_ms = await self._attempt(call)
             except ProviderError as error:
-                if isinstance(error, RateLimited):
-                    await self._limiter.record_throttle(target, error.retry_after_s)
-                    self._breaker.release(provider)
-                elif error.retryable:
-                    self._breaker.failure(provider)
-                else:
-                    self._breaker.release(provider)
-                if not should_retry(error, call.attempts, self._settings.llm_max_attempts):
-                    await self._record_failure(call, error)
-                    raise
-                await self._sleep(self._backoff(call.attempts, error))
+                await self._after_error(call, error, seen)
                 continue
             except BaseException:
                 self._breaker.release(provider)
                 raise
+            seen.timing.provider_s += latency_ms / MS_PER_S
+            seen.timing.waited_s += waited_ms / MS_PER_S
+            seen.samples.append(sample(RATE_LIMIT_WAIT, waited_ms / MS_PER_S, provider=provider))
+            before = self._breaker.state(provider)
             self._breaker.success(provider)
-            return await self._record_success(call, response, latency_ms)
+            await self._note_breaker(provider, before, seen.samples)
+            result = await self._record_success(call, response, latency_ms)
+            self._note_success(call, result, seen)
+            return result
 
-    async def _attempt(self, call: PendingCall) -> tuple[ProviderResponse, int]:
-        await self._limiter.acquire(call.target, call.estimated_tokens)
+    def _admit(self, call: PendingCall, seen: CallObservation) -> None:
+        """Refuse the attempt at once while this provider's circuit is open."""
+        provider = call.target.provider
+        if self._breaker.allow(provider):
+            return
+        seen.samples.append(sample(LLM_CALLS, provider=provider, purpose=call.purpose.value, outcome="circuit_open"))
+        seen.span.add_event("circuit_open")
+        raise CircuitOpen(
+            CIRCUIT_OPEN.format(
+                provider=call.target.provider_display_name, seconds=round(self._breaker.retry_after(provider)) or 1
+            ),
+            retry_after_s=self._breaker.retry_after(provider),
+        )
+
+    async def _after_error(self, call: PendingCall, error: ProviderError, seen: CallObservation) -> None:
+        """Count the failed attempt, then either wait out the backoff (the caller tries again) or raise."""
+        provider = call.target.provider
+        before = self._breaker.state(provider)
+        if isinstance(error, RateLimited):
+            seen.samples.append(sample(LLM_RATE_LIMITED, provider=provider))
+            await self._limiter.record_throttle(call.target, error.retry_after_s)
+            self._breaker.release(provider)
+        elif error.retryable:
+            self._breaker.failure(provider)
+        else:
+            self._breaker.release(provider)
+        await self._note_breaker(provider, before, seen.samples)
+        if not should_retry(error, call.attempts, self._settings.llm_max_attempts):
+            await self._record_failure(call, error)
+            seen.samples.append(sample(LLM_CALLS, provider=provider, purpose=call.purpose.value, outcome="failed"))
+            seen.span.set_status(StatusCode.ERROR, error.code)
+            raise error
+        delay = self._backoff(call.attempts, error)
+        seen.timing.backoff_s += delay
+        seen.samples.append(sample(LLM_RETRIES, provider=provider, error=error.code))
+        seen.span.add_event(
+            "retry", {"verano.attempt": call.attempts, "verano.error": error.code, "verano.backoff_s": delay}
+        )
+        await self._sleep(delay)
+
+    async def _note_breaker(self, provider: str, before: CircuitState, samples: list[Sample]) -> None:
+        now = self._breaker.state(provider)
+        if now is CircuitState.OPEN and before is not CircuitState.OPEN:
+            samples.append(sample(BREAKER_OPENED, provider=provider))
+            await self._metrics.flag(BREAKER_OPEN, self._settings.breaker_open_seconds, provider=provider)
+        elif now is CircuitState.CLOSED and before is not CircuitState.CLOSED:
+            await self._metrics.unflag(BREAKER_OPEN, provider=provider)
+
+    def _note_success(self, call: PendingCall, result: LLMResult, seen: CallObservation) -> None:
+        provider, purpose = call.target.provider, call.purpose.value
+        seen.samples.append(sample(LLM_CALLS, provider=provider, purpose=purpose, outcome="succeeded"))
+        attributes: dict[str, str | int | float] = {
+            "verano.attempts": call.attempts,
+            "verano.llm_call_id": str(result.call_id),
+            "verano.rate_limit_wait_ms": seen.timing.waited_s * MS_PER_S,
+        }
+        if result.response_model is not None:
+            attributes["verano.response_model"] = result.response_model
+        if result.cost is not None:
+            seen.samples.append(sample(LLM_COST, float(result.cost), provider=provider, purpose=purpose))
+            attributes["verano.cost"] = float(result.cost)
+        seen.span.set_attributes(attributes)
+
+    async def _attempt(self, call: PendingCall) -> tuple[ProviderResponse, int, float]:
+        waited_ms = await self._limiter.acquire(call.target, call.estimated_tokens)
         began = time.perf_counter()
         response = await self._client.acompletion(
             call.target,
@@ -370,7 +481,7 @@ class GatewayService:
             else self._settings.llm_timeout_s,
             self._injection_points(call.target, call.messages, call.context.shared_prefix),
         )
-        return response, int((time.perf_counter() - began) * 1000)
+        return response, int((time.perf_counter() - began) * MS_PER_S), waited_ms
 
     def _backoff(self, attempt: int, error: ProviderError) -> float:
         return backoff_delay(

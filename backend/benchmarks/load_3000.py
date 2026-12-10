@@ -7,14 +7,18 @@ targets in ENGINEERING_STANDARDS section 4 and 4b:
 1. 3,000 gateway calls to `mock/echo`, 50 at a time: throughput, p50/p95/p99 of a call, failures, and the gateway's
    own overhead (the mock does no work, so the call time is overhead). Target: p95 under 20 ms per call when run one
    at a time (see gateway_overhead.py); under concurrency the number is queueing as well, so it is reported, not
-   judged.
+   judged. One wave of `BENCH_WARMUP` calls (default: the concurrency, 50) runs through the same gateway first and
+   is not part of the timed 3,000; only its slowest call is kept and printed as the cold start. Without it the
+   first 50 concurrent calls pay one-time costs together: LiteLLM's first completion (lazy imports and model
+   metadata, about 190 ms alone), new database connections beyond the pool of 10 plus 20 overflow, and the first
+   run of the rate-limit script. Those 50 slow calls are 1.7% of 3,000, so they are exactly the p99.
 2. Planning 3,000 calls with `plan_matrix` (target: 50,000 under 5 s, so 3,000 under 0.3 s).
 3. Pareto sorting of 8 candidates (target under 5 ms) and clustering of 1,000 failures (bounded memory, target in
    seconds) with the lexical embedder, with the peak memory of the clustering step.
 4. The circuit breaker: failures opened it, the others kept going, a probe closed it (S9.9, in memory).
 
-It prints a markdown table and, with `--write`, saves it to docs/checkpoints/load-test.md. A miss is written down
-with the numbers, never hidden.
+It prints a markdown table and, with `--write`, saves it to docs/checkpoints/load-test.md, which is the owner's
+private folder (not part of the public repository). A miss is written down with the numbers, never hidden.
 """
 
 import argparse
@@ -54,6 +58,7 @@ from app.modules.registry.service import RegistryService
 
 CALLS = 3_000
 CONCURRENCY = 50
+WARMUP = int(os.environ.get("BENCH_WARMUP", str(CONCURRENCY)))
 FAILURES = 1_000
 MESSAGES = [
     Message(role="system", content="Classify the ticket."),
@@ -67,7 +72,7 @@ def machine() -> str:
     return f"{cpu or platform.processor()} · {os.cpu_count()} cores · {platform.system()} {platform.release()} · Python {platform.python_version()}"  # noqa: E501
 
 
-async def gateway_load(container: Container, settings: Settings) -> tuple[list[float], int, float]:
+async def gateway_load(container: Container, settings: Settings) -> tuple[list[float], list[float], int, float]:
     email = f"load-{uuid.uuid4().hex[:10]}@example.com"
     organization_id: uuid.UUID | None = None
     user_id: uuid.UUID | None = None
@@ -78,7 +83,7 @@ async def gateway_load(container: Container, settings: Settings) -> tuple[list[f
             )
             issued = await auth.signup(SignupRequest(email=email, password="benchmark-password", name="Load"), "load")
             principal = Principal(user_id=issued.body.user.id)
-            project = await ProjectService(db, auth).create(principal, ProjectCreate(name="Load test"))
+            project = await ProjectService(db, auth, settings).create(principal, ProjectCreate(name="Load test"))
             organization_id, user_id = project.organization_id, principal.user_id
             registry = RegistryService(db, container)
             credential = await registry.add_credential(project, principal, CredentialCreate(provider="mock"))
@@ -90,10 +95,11 @@ async def gateway_load(container: Container, settings: Settings) -> tuple[list[f
             context = CallContext(project_id=project.id)
             limit = asyncio.Semaphore(CONCURRENCY)
             samples: list[float] = []
+            warm: list[float] = []
             failed = 0
             reasons: dict[str, int] = {}
 
-            async def one() -> None:
+            async def one(into: list[float]) -> None:
                 nonlocal failed
                 async with limit:
                     began = time.perf_counter()
@@ -101,17 +107,18 @@ async def gateway_load(container: Container, settings: Settings) -> tuple[list[f
                         await gateway.complete_target(
                             target, MESSAGES, {"temperature": 0}, CallPurpose.TEST_RUN, context
                         )
-                        samples.append((time.perf_counter() - began) * 1000)
+                        into.append((time.perf_counter() - began) * 1000)
                     except Exception as error:
                         failed += 1
                         reason = f"{type(error).__name__}: {error}"[:160]
                         reasons[reason] = reasons.get(reason, 0) + 1
 
+            await asyncio.gather(*(one(warm) for _ in range(WARMUP)))
             started = time.perf_counter()
-            await asyncio.gather(*(one() for _ in range(CALLS)))
+            await asyncio.gather(*(one(samples) for _ in range(CALLS)))
             if reasons:
                 print("Why calls failed:", sorted(reasons.items(), key=lambda item: -item[1])[:3])
-            return samples, failed, time.perf_counter() - started
+            return samples, warm, failed, time.perf_counter() - started
     finally:
         async with container.database.sessions() as db:
             if organization_id:
@@ -151,7 +158,7 @@ async def main(write: bool) -> None:
     configure_llm_runtime(settings)
     container = Container.build(settings, jobs=InlineJobQueue())
     try:
-        samples, failed, seconds = await gateway_load(container, settings)
+        samples, warm, failed, seconds = await gateway_load(container, settings)
     finally:
         await container.close()
     cuts = statistics.quantiles(samples, n=100) if len(samples) > 100 else [0.0] * 99
@@ -180,7 +187,13 @@ async def main(write: bool) -> None:
             "recorded",
         ),
         (
-            "  call time p50 / p95 / p99 under load",
+            "  first wave (cold start), slowest call",
+            f"{max(warm):.0f} ms" if warm else "skipped (BENCH_WARMUP=0)",
+            "no target",
+            "recorded",
+        ),
+        (
+            "  call time p50 / p95 / p99 under load, after the first wave",
             f"{statistics.median(samples):.1f} / {cuts[94]:.1f} / {cuts[98]:.1f} ms",
             "p95 < 20 ms alone",
             "PASS" if cuts[94] < 20 else "MISS (queueing under load; see note)",
@@ -211,7 +224,9 @@ async def main(write: bool) -> None:
         *[f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows],
         "",
         "Under concurrency a call's time includes waiting for a free connection, so its p95 is higher than the "
-        "one-at-a-time overhead in `gateway_overhead.py`; the overhead target is judged by that script.",
+        "one-at-a-time overhead in `gateway_overhead.py`; the overhead target is judged by that script. The first wave "
+        "pays one-time costs (LiteLLM's first call, new database connections, the first rate-limit script run), so "
+        "it is timed apart and left out of the p50/p95/p99 row.",
     ]
     text = "\n".join(lines)
     print(text)

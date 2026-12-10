@@ -1,8 +1,9 @@
 """
 Mean quality of an experiment's latest scoring pass, over all its cases or only those in
-one split (optimize / holdout), so candidates and the current prompt are compared on
+one split (optimize / validate / holdout), so candidates and the current prompt are compared on
 exactly the same cases. If any case in scope could not be judged the result is None: a
-number computed on part of the cases is not something to prove an improvement with.
+number computed on part of the cases is not something to prove an improvement with. `split_results` gives the
+per-case results of one split for the choice on validation and for the final test-set comparison.
 """
 
 from statistics import mean

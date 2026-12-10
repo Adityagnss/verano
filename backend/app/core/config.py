@@ -9,8 +9,11 @@ is mirrored, with its default and a one-line description, in the repository's
 one instance per process; tests build their own `Settings` and inject it.
 With VERANO_ENVIRONMENT=production, settings that only make sense for local development
 (a non-Secure refresh cookie, the mock provider) are refused at startup.
+Master keys come from VERANO_MASTER_KEYS or the file VERANO_MASTER_KEYS_FILE (one of them),
+read through `master_key_list()`.
 """
 
+import re
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -21,6 +24,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 APP_DIR = Path(__file__).resolve().parent.parent
 PRODUCTION = "production"
+MASTER_KEY_SEPARATORS = re.compile(r"[,\r\n]+")
+MASTER_KEYS_TWO_SOURCES = "Set VERANO_MASTER_KEYS or VERANO_MASTER_KEYS_FILE, not both."
+MASTER_KEYS_FILE_UNREADABLE = "VERANO_MASTER_KEYS_FILE points to {path}, which can't be read."
 
 
 class Settings(BaseSettings):
@@ -44,6 +50,7 @@ class Settings(BaseSettings):
     valkey_url: str = "redis://localhost:6379/0"
 
     master_keys: SecretStr = SecretStr("")
+    master_keys_file: Path | None = None
     jwt_secret: SecretStr = SecretStr("")
     jwt_algorithm: str = "HS256"
     access_token_ttl_s: int = 900
@@ -58,6 +65,8 @@ class Settings(BaseSettings):
     auth_refresh_rate_limit_per_ip: int = 600
     trusted_proxies: list[str] = []
     personal_org_name_template: str = "{name}'s workspace"
+    cli_auth_request_ttl_s: int = 600
+    cli_auth_poll_interval_s: int = 3
 
     pagination_default_limit: int = 50
     pagination_max_limit: int = 200
@@ -108,8 +117,9 @@ class Settings(BaseSettings):
     sse_keepalive_s: float = 15.0
     dataset_default_category: str = "happy_path"
     dataset_default_name: str = "Test cases"
-    dataset_holdout_ratio: float = 0.3
-    dataset_min_holdout: int = 15
+    dataset_holdout_ratio: float = 0.2
+    dataset_validate_ratio: float = 0.2
+    dataset_two_split_holdout_ratio: float = 0.3
     generator_default_size: int = 50
     generator_confirm_cost: Decimal = Decimal("0.25")
     generator_batch_size: int = 10
@@ -144,7 +154,6 @@ class Settings(BaseSettings):
     label_min_for_agreement: int = 20
     agreement_min_raw: float = 0.8
     agreement_min_kappa: float = 0.6
-    compare_min_cases: int = 10
     # Early stopping (ADR 0042): never decide below these, at this confidence
     stopping_min_runs: int = 2
     stopping_min_cases: int = 20
@@ -205,6 +214,7 @@ class Settings(BaseSettings):
     traffic_spans_per_minute: int = 60_000
     traffic_retention_days: int = 30
     traffic_scrub_pii: bool = True
+    dataset_import_scrub_pii: bool = False
     traffic_long_ms: int = 10_000
     traffic_low_rating: float = 0.4
     traffic_cases_max_select: int = 300
@@ -245,6 +255,15 @@ class Settings(BaseSettings):
     security_max_per_category: int = 36
     improve_rounds: int = 3
     improve_max_rounds: int = 6
+    analysis_metric: str = "quality"
+    analysis_aggregation: str = "mean_paired_difference"
+    analysis_min_effect: float = 0.03
+    analysis_alpha: float = 0.05
+    analysis_power: float = 0.8
+    analysis_assumed_spread: float = 0.25
+    analysis_min_cases: int = 10
+    test_set_reuse_warning_after: int = 3
+    verdict_acceptable_labels: list[str] = ["proven_better"]
     improve_population: int = 4
     improve_quick_check: bool = True
     improve_survivors: int = 2
@@ -262,6 +281,15 @@ class Settings(BaseSettings):
     breaker_open_seconds: float = 30.0
     sse_poll_s: float = 1.0
     sse_idle_poll_s: float = 3.0
+    build_commit: str | None = None
+    bundle_max_bytes: int = 200_000_000
+    metrics_enabled: bool = True
+    metrics_path: str = "/metrics"
+    metrics_latency_buckets_s: list[float] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0]
+    metrics_first_result_ttl_s: int = 86_400
+    valkey_retry_attempts: int = 3
+    otel_traces_endpoint: str | None = None
+    otel_service_name: str = "verano"
 
     @model_validator(mode="after")
     def _production_is_locked_down(self) -> "Settings":
@@ -272,6 +300,22 @@ class Settings(BaseSettings):
         if self.mock_provider_enabled:
             raise ValueError("VERANO_MOCK_PROVIDER_ENABLED must be false when VERANO_ENVIRONMENT=production")
         return self
+
+    @model_validator(mode="after")
+    def _one_source_of_master_keys(self) -> "Settings":
+        if self.master_keys_file is not None and self.master_keys.get_secret_value().strip():
+            raise ValueError(MASTER_KEYS_TWO_SOURCES)
+        return self
+
+    def master_key_list(self) -> list[str]:
+        if self.master_keys_file is None:
+            raw = self.master_keys.get_secret_value()
+        else:
+            try:
+                raw = self.master_keys_file.read_text(encoding="utf-8")
+            except OSError as error:
+                raise ValueError(MASTER_KEYS_FILE_UNREADABLE.format(path=self.master_keys_file)) from error
+        return [key.strip() for key in MASTER_KEY_SEPARATORS.split(raw) if key.strip()]
 
 
 @lru_cache

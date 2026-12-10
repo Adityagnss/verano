@@ -9,6 +9,9 @@ experiment). Starting plans every call with a deterministic id (`plan_matrix`), 
 pending row per call, and queues chunks of about 50 calls per provider for the workers.
 Cancelling skips pending calls and keeps every finished result. Status changes go through
 the state machine and are recorded as experiment events.
+
+The analysis plan (metric, smallest gain worth proving, alpha, power, spread and planned cases) is fixed when the
+experiment is created, from the project's `min_effect` or a plan the caller passes, and stored in its config.
 """
 
 import uuid
@@ -54,14 +57,16 @@ from app.modules.engine.schemas import (
     TestCaseRunOut,
 )
 from app.modules.evaluation.domain import judge_plan
+from app.modules.evaluation.plan import build_plan
 from app.modules.evaluation.repository import ScoreRepository
-from app.modules.evaluation.schemas import JudgeChoice
+from app.modules.evaluation.schemas import AnalysisPlan, JudgeChoice
 from app.modules.evaluation.service import EvaluatorSetService
 from app.modules.gateway.domain import PASSTHROUGH_PARAMETERS, filter_params
 from app.modules.generator.repository import TaskSpecRepository
 from app.modules.planner.schemas import PlannerPreview
 from app.modules.planner.service import PlannerService
 from app.modules.projects.schemas import ProjectOut
+from app.modules.projects.service import resolved_min_effect
 from app.modules.prompts.domain import render
 from app.modules.prompts.schemas import PromptVersionOut
 from app.modules.prompts.service import PromptService
@@ -107,6 +112,11 @@ RETRYABLE_ERRORS = [
 LIBRARIES = ("litellm", "deepeval")
 APP_PROVIDER = "app"
 CANNOT_RUN_WITH = "Some models can't run with these settings: {problems}"
+SCOPE_SPLIT = {
+    SplitScope.OPTIMIZE: Split.OPTIMIZE,
+    SplitScope.VALIDATE: Split.VALIDATE,
+    SplitScope.HOLDOUT: Split.HOLDOUT,
+}
 
 
 def experiment_name(profiles: list[ModelProfileOut]) -> str:
@@ -176,8 +186,13 @@ class ExperimentService:
         body: ExperimentCreate,
         origin: ExperimentOrigin = ExperimentOrigin.MANUAL,
         prompt_version_id: uuid.UUID | None = None,
+        *,
+        analysis_plan: AnalysisPlan | None = None,
     ) -> ExperimentOut:
         plan = await self._plan_inputs(project_id, body, prompt_version_id)
+        analysis = analysis_plan or build_plan(
+            self._settings, await resolved_min_effect(self._session, self._settings, project_id)
+        )
         # planner hook (ADR 0042): refuse a request that cannot run, before anything is stored or called
         await self._planner().enforce(
             project_id, plan.prompt, plan.items, plan.profiles, plan.columns, plan.response_format, body.budget_cap
@@ -196,7 +211,7 @@ class ExperimentService:
             dataset_version_id=plan.version.id,
             evaluator_set_version_id=evaluator_set_version_id,
             split_scope=body.split_scope,
-            config=self._config(body, plan),
+            config=self._config(body, plan, analysis),
             snapshot=self._snapshot(plan.profiles),
             estimate=estimate.model_dump(mode="json"),
             budget_cap=body.budget_cap,
@@ -352,7 +367,7 @@ class ExperimentService:
     ) -> "_PlanInputs":
         version_id = body.dataset_version_id or (await self._datasets.current(project_id)).id
         version = await self._datasets.approved_version(project_id, version_id)
-        split = {SplitScope.OPTIMIZE: Split.OPTIMIZE, SplitScope.HOLDOUT: Split.HOLDOUT}.get(body.split_scope)
+        split = SCOPE_SPLIT.get(body.split_scope)
         items = await self._datasets.items(version.id, ItemFilter(split=split))
         if body.sample_size is not None and body.sample_size < len(items):
             keep = set(sample_ids([item.id for item in items], body.sample_size))
@@ -533,7 +548,7 @@ class ExperimentService:
         )
 
     @staticmethod
-    def _config(body: ExperimentCreate, plan: "_PlanInputs") -> dict[str, Any]:
+    def _config(body: ExperimentCreate, plan: "_PlanInputs", analysis: AnalysisPlan) -> dict[str, Any]:
         """What the run was set up with. A column's `model_profile_id` is its column id (the model's own id unless the
         run compares parameter sets); `profile_id` is always the model, `params` are the sampling settings that were
         asked for (the response format is kept apart), `ignored_params` the ones the model does not take."""
@@ -561,6 +576,7 @@ class ExperimentService:
             "param_sets": [{"name": s.name, "params": s.params} for s in body.param_sets],
             "response_format": body.response_format.value,
             "judge": plan.judge,
+            "analysis_plan": analysis.model_dump(mode="json"),
             **({"sample_size": body.sample_size} if body.sample_size else {}),
         }
 

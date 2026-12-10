@@ -20,21 +20,24 @@ from app.core.container import Container
 from app.core.errors import Conflict, NotFound
 from app.core.jobs import JobQueue
 from app.core.security import Principal
+from app.modules.datasets.schemas import LookPurpose, SplitMode
 from app.modules.datasets.service import DatasetService
 from app.modules.engine.estimate import estimate_judging
 from app.modules.engine.fingerprint import config_hash
 from app.modules.engine.models import Experiment, TestCaseRun
 from app.modules.engine.provenance import changed_between, known, summarize
 from app.modules.engine.repository import EngineRepository
-from app.modules.engine.schemas import RunStatus
+from app.modules.engine.schemas import RunStatus, SplitScope
 from app.modules.evaluation.comparisons import case_results, comparison_out, versus_best
 from app.modules.evaluation.domain import JudgeCandidate, check_instructions_fit, judge_plan, suggest_judge
 from app.modules.evaluation.domain import Score as ScoreValue
 from app.modules.evaluation.labels import LabelService
 from app.modules.evaluation.metrics import CaseOutcome, WeightedScore, case_result, model_metrics
 from app.modules.evaluation.models import EvaluationRun, Score
+from app.modules.evaluation.plan import build_plan
 from app.modules.evaluation.repository import ScoreRepository
 from app.modules.evaluation.schemas import (
+    AnalysisPlan,
     CaseAgreement,
     CaseOutput,
     CaseResultOut,
@@ -60,7 +63,9 @@ from app.modules.evaluation.schemas import (
 from app.modules.evaluation.service import EvaluatorSetService, judge_call_out
 from app.modules.evaluation.significance import MIN_CASES, compare, seed_for
 from app.modules.evaluation.stability import Answer, ModelStability, case_agreements, model_stability, replication
+from app.modules.evaluation.verdicts import decide
 from app.modules.projects.schemas import ProjectOut
+from app.modules.projects.service import resolved_min_effect
 from app.modules.registry.service import RegistryService
 
 EXPERIMENT_NOT_FOUND = "This experiment doesn't exist in this project."
@@ -86,11 +91,11 @@ class ResultsService:
         jobs: JobQueue,
         evaluators: EvaluatorSetService,
         registry: RegistryService,
-        compare_min_cases: int = MIN_CASES,
+        min_cases: int = MIN_CASES,
         settings: Settings | None = None,
     ) -> None:
         self._session = session
-        self._compare_min = compare_min_cases
+        self._compare_min = min_cases
         self._settings = settings or get_settings()
         self._labels = LabelService(session, self._settings)
         self._engine = EngineRepository(session)
@@ -108,7 +113,7 @@ class ResultsService:
             container.jobs,
             EvaluatorSetService(session),
             RegistryService(session, container),
-            container.settings.compare_min_cases,
+            container.settings.analysis_min_cases,
             container.settings,
         )
 
@@ -399,7 +404,11 @@ class ResultsService:
         self, project_id: uuid.UUID, experiment_id: uuid.UUID, against_id: uuid.UUID
     ) -> VersionComparisonOut:
         """`experiment_id` (usually the newer prompt version) against `against_id`, per model, on the cases both
-        judged. Refused when the two were scored differently, since their numbers would not mean the same."""
+        judged, with the verdict and its evidence judged by the plan the newer experiment stored (the project's
+        current plan for experiments made before plans existed). The comparison counts as reused unless both sides
+        were scored on the test split alone. Viewing a comparison that touches the test split records one look per
+        experiment, and the evidence counts the looks made before it. Refused when the two were scored differently,
+        since their numbers would not mean the same."""
         if experiment_id == against_id:
             raise Conflict(SAME_EXPERIMENT)
         current = await self._experiment(project_id, experiment_id)
@@ -411,20 +420,33 @@ class ResultsService:
         now, before = await self.outcomes(current), await self.outcomes(earlier)
         names = {m["model_profile_id"]: m["display_name"] for m in current.config["models"]}
         numbers = await self._engine.prompt_numbers([current.prompt_version_id, earlier.prompt_version_id])
+        plan = (
+            AnalysisPlan.model_validate(current.config["analysis_plan"])
+            if "analysis_plan" in current.config
+            else build_plan(self._settings, await resolved_min_effect(self._session, self._settings, project_id))
+        )
+        version = await self._datasets.approved_version(project_id, current.dataset_version_id)
+        lower_trust = version.split_mode is SplitMode.TWO
+        on_holdout = current.split_scope is SplitScope.HOLDOUT and earlier.split_scope is SplitScope.HOLDOUT
+        looked = next((e for e in (current, earlier) if e.split_scope in (SplitScope.HOLDOUT, SplitScope.ALL)), None)
+        uses_before = 0
+        if looked is not None:
+            look = await self._datasets.record_test_look(
+                project_id, looked.dataset_version_id, looked.id, None, LookPurpose.COMPARE, reused=False
+            )
+            uses_before = look.uses_before
         models = []
         for model_id in sorted({o.model_profile_id for o in now} & {o.model_profile_id for o in before}, key=str):
             mine = case_results(o for o in now if o.model_profile_id == model_id)
             theirs = case_results(o for o in before if o.model_profile_id == model_id)
             common = set(mine) & set(theirs)
+            found = compare(mine, theirs, seed=seed_for(current.id, earlier.id, model_id), min_cases=self._compare_min)
             models.append(
                 VersionModelComparison(
                     model_profile_id=model_id,
                     model=names.get(str(model_id), str(model_id)),
-                    comparison=comparison_out(
-                        compare(
-                            mine, theirs, seed=seed_for(current.id, earlier.id, model_id), min_cases=self._compare_min
-                        )
-                    ),
+                    comparison=comparison_out(found),
+                    evidence=decide(found, plan, uses_before, lower_trust, on_holdout=on_holdout),
                     fixed=sorted(uuid.UUID(c) for c in common if mine[c].passed and not theirs[c].passed),
                     broken=sorted(uuid.UUID(c) for c in common if theirs[c].passed and not mine[c].passed),
                 )

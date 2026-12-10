@@ -33,7 +33,7 @@ The home screen shows the next step for your project. The path is the same every
 3. **Add examples (optional), then approve test cases.** Upload real examples, or press **Skip: write test cases for me**. On **Approve test cases**, Verano drafts test cases, expected answers and checks. Generation shows its cost first, and you approve every case that counts.
 4. **Run the test.** Verano shows a cost preview and checks that the request fits each model. Nothing is spent until you press **Start experiment**. Each model answers each case more than once. See [Control cost before and during a run](/guides/control-cost).
 5. **Compare results.** Quality, cost, speed and consistency per model, with the reasons for each score.
-6. **Improve the prompt.** Verano writes better versions, tests them, and tells you whether the best one is proven on held-back cases, or *Not proven* ([guide](/guides/improve-a-prompt)).
+6. **Improve the prompt.** Verano writes better versions, tests them, and tells you whether the final one is proven on the test set, or which result it got instead ([guide](/guides/improve-a-prompt)).
 
 ## Use local models for free
 
@@ -45,8 +45,10 @@ The command-line tool finds the prompts in your code and sets a project up for y
 
 ```bash
 uv tool install ./cli      # from the clone, today
-verano login && verano init && verano push && verano run
+verano init && verano push && verano run   # init signs you in through the browser
 ```
+
+`verano init` finds your server (`VERANO_URL`, the last one you used, or http://localhost:8080), opens the browser so you approve a token, and writes `verano.yaml`.
 
 See [the command line](/reference/cli) for every command.
 

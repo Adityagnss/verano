@@ -1,0 +1,91 @@
+# Prometheus alert rules for Verano.
+#
+# Load this file from your own Prometheus by listing it under `rule_files:` in prometheus.yml. It only reads the
+# metrics Verano exports on /metrics (see website/guides/operations.md). The thresholds are the service levels on
+# that page and can be edited. `job="verano"` is the scrape job name; change it if your job is called something else.
+groups:
+  - name: verano
+    rules:
+      - alert: VeranoDown
+        expr: up{job="verano"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: Verano is not answering Prometheus
+          description: Prometheus could not read /metrics from Verano for 5 minutes, so the API is probably down.
+
+      - alert: VeranoGatewayOverheadHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(verano_gateway_overhead_seconds_bucket[10m]))) > 0.02
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Verano itself adds too much time to model calls
+          description: The slowest 5 percent of model calls spent more than 20 ms inside Verano, not counting the provider, rate-limit waits or retry backoff.
+
+      - alert: VeranoApiSlow
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(verano_http_request_duration_seconds_bucket{route!~"/api/v1/projects/[^/]+/(input-files|input-files/[^/]+/events|dataset-versions/[^/]+/generation/events|experiments/[^/]+/(events|export[.]csv|bundle)|logbook/answers[.]csv|traffic/import|bundles)|/api/v1/organizations/[^/]+/audit-log/export"}[10m]))) > 0.3
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: The Verano API is slow
+          description: The slowest 5 percent of API requests took more than 300 ms. Uploads, live event streams, exports and bundles are left out because they are slow by nature.
+
+      - alert: VeranoFirstResultSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(verano_time_to_first_result_seconds_bucket[30m]))) > 10
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Runs are slow to show a first answer
+          description: The slowest 5 percent of runs took more than 10 seconds from Start to the first saved answer.
+
+      - alert: VeranoProviderCircuitOpen
+        expr: max by (provider) (verano_breaker_open) > 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: Calls to a model provider are paused
+          description: The provider kept failing, so Verano stopped calling it for a short while. Runs pause instead of failing and carry on when a trial call succeeds.
+
+      - alert: VeranoRateLimitStorm
+        expr: sum by (provider) (rate(verano_llm_rate_limited_total[5m])) > 1
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: A model provider keeps answering 429
+          description: The provider has refused more than one call per second for 10 minutes. Verano slows its own rate, but the limit on your account may be too low for this load.
+
+      - alert: VeranoCallsFailing
+        expr: >-
+          sum by (provider) (rate(verano_llm_calls_total{outcome="failed"}[10m]))
+          / sum by (provider) (rate(verano_llm_calls_total[10m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: Many model calls are failing
+          description: More than 5 percent of calls to a provider failed over the last 10 minutes.
+
+      - alert: VeranoQueueBacklog
+        expr: max by (queue) (verano_queue_depth) > 1000
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: A background queue is backing up
+          description: More than 1,000 jobs have been waiting in one queue for 15 minutes. Workers are too few, too slow or stopped.
+
+      - alert: VeranoWorkersDying
+        expr: sum by (kind) (increase(verano_lease_expiries_total[15m])) > 0
+        for: 0m
+        labels:
+          severity: ticket
+        annotations:
+          summary: A worker stopped before finishing its work
+          description: Work went back to pending because the worker holding it stopped renewing its lease. It will run again, but something is killing workers.

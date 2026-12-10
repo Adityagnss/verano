@@ -1,7 +1,9 @@
 """
 `verano init`: scan the code, show what was found, and write verano.yaml.
 
-The scan runs on this machine and sends nothing anywhere. Every finding is shown with its file and
+The scan runs on this machine and sends nothing anywhere. When you are not signed in, init first
+asks your Verano server for a sign-in code and opens the browser, so no password is typed in
+the terminal; a sign-in that fails never stops the scan. Every finding is shown with its file and
 line; the ones that can be tested are ticked, the rest are listed with the reason, and what could
 not be read is counted and named, never guessed.
 """
@@ -12,7 +14,8 @@ from pathlib import Path
 
 import typer
 
-from verano import ui
+from verano import auth, ui
+from verano.config import load_credentials
 from verano.errors import CliError
 from verano.loader import FILENAME
 from verano.scan.findings import Entry, ScanResult, to_entry
@@ -77,13 +80,38 @@ def parse_choice(answer: str, count: int, default: set[int]) -> set[int]:
     return chosen
 
 
-def run(path: Path, output: Path | None, yes: bool, force: bool, print_only: bool, include_tests: bool) -> None:
+def sign_in(url: str | None, connect: bool | None, open_browser: bool) -> None:
+    """Sign in through the browser when wanted; whatever goes wrong is said, never raised."""
+    wanted = connect if connect is not None else (sys.stdin.isatty() and sys.stderr.isatty())
+    if not wanted:
+        if load_credentials() is None:
+            ui.info("Not signed in yet: run `verano login`, or `verano init --connect`.")
+        return
+    try:
+        auth.connect(url, open_browser)
+    except CliError as error:
+        ui.warn(f"{error.message} {error.hint or ''}".strip())
+
+
+def run(
+    path: Path,
+    output: Path | None,
+    yes: bool,
+    force: bool,
+    print_only: bool,
+    include_tests: bool,
+    url: str | None = None,
+    connect: bool | None = None,
+    open_browser: bool = True,
+) -> None:
     root = path.resolve()
     if not root.is_dir():
         raise CliError(f"{path} is not a folder.", "Pass the folder that holds your code, for example `verano init .`")
     target = output or root / FILENAME
     if target.exists() and not force and not print_only:
         raise CliError(f"{target.name} already exists.", "Use --force to replace it, or -o to write a different file.")
+    if not print_only:
+        sign_in(url, connect, open_browser)
     result = scan(root, include_tests)
     taken: set[str] = set()
     entries = [to_entry(f, taken) for f in result.findings if f.has_prompt or f.problems]

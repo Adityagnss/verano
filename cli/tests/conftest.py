@@ -32,9 +32,12 @@ class FakeVerano:
     bodies: list[Any] = field(default_factory=list)
     tokens: dict[str, dict[str, Any]] = field(default_factory=dict)
     issued: int = 0
+    reachable_hosts: set[str] | None = None
+    pending_polls: int = 1
+    cli_expired: bool = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        if self.down:
+        if self.down or (self.reachable_hosts is not None and request.url.netloc.decode() not in self.reachable_hosts):
             raise httpx.ConnectError("refused", request=request)
         path = request.url.path.removeprefix("/api/v1")
         key = (request.method, path)
@@ -57,6 +60,20 @@ class FakeVerano:
             return httpx.Response(200, json={"access_token": SESSION, "user": {"email": body["email"], "name": "Ada"}})
         if (request.method, path) == ("DELETE", "/auth/refresh"):
             return httpx.Response(204)
+        if (request.method, path) == ("GET", "/auth/config"):
+            return httpx.Response(200, json={"allow_signup": True})
+        if (request.method, path) == ("POST", "/auth/cli-requests"):
+            url = request.url
+            started = {
+                "device_code": "d" * 43,
+                "user_code": "BCDF-GHJK",
+                "verification_url": f"{url.scheme}://{url.netloc.decode()}/cli-auth?code=BCDF-GHJK",
+                "interval": 1,
+                "expires_in": 600,
+            }
+            return httpx.Response(201, json=started)
+        if (request.method, path) == ("POST", "/auth/cli-requests/token"):
+            return self.poll_cli_request()
         if bearer != SESSION and bearer not in {t["token"] for t in self.tokens.values()}:
             return error(401, "This API token is invalid, expired or revoked.")
         if (request.method, path) == ("POST", "/auth/tokens"):
@@ -86,6 +103,18 @@ class FakeVerano:
             del self.tokens[token_id]
             return httpx.Response(204)
         return error(404, "Not found.")
+
+    def poll_cli_request(self) -> httpx.Response:
+        if self.cli_expired:
+            return error(404, "This sign-in code doesn't exist or has expired.")
+        if self.pending_polls > 0:
+            self.pending_polls -= 1
+            return httpx.Response(200, json={"status": "pending"})
+        self.issued += 1
+        made = {"id": f"tok-{self.issued}", "name": "CLI", "prefix": "vrn_abcd", "token": f"vrn_secret{self.issued}"}
+        self.tokens[made["id"]] = {**made, "expires_at": None, "last_used_at": None, "revoked_at": None}
+        answer = {"status": "approved", "token": made["token"], "token_id": made["id"], "email": "ada@example.com"}
+        return httpx.Response(200, json=answer)
 
 
 def error(status: int, message: str, **details: Any) -> httpx.Response:

@@ -21,6 +21,12 @@ RUN --mount=type=bind,from=deps,source=/srv/node_modules,target=/srv/node_module
 
 FROM node:22.23.3-alpine3.24 AS runtime
 LABEL dev.verano.image="frontend"
+# The server runs with plain node, so the package managers bundled in the base image (npm, npx, yarn, corepack) are
+# removed: they are unused here and carry their own vulnerable dependencies. Alpine's security fixes are taken at build
+# time. Both keep the image scan (security.yml) clean.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /srv
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /srv/.next/standalone ./

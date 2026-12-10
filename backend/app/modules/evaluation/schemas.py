@@ -1,13 +1,13 @@
 """
-Evaluation schemas: evaluation-run lifecycle and trigger, and the versioned evaluator set
-(its evaluators, thresholds, weights and editable judge rubrics).
+Evaluation schemas: evaluation-run lifecycle and trigger, the versioned evaluator set (its evaluators, thresholds,
+weights and editable judge rubrics), and the analysis plan every experiment stores before it runs.
 """
 
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +24,54 @@ class EvaluationRunStatus(StrEnum):
 class EvaluationTrigger(StrEnum):
     INITIAL = "initial"
     RESCORE = "rescore"
+
+
+class AnalysisPlan(BaseModel):
+    """What an experiment will measure and how it will be judged, written down before any answer is scored."""
+
+    model_config = ConfigDict(frozen=True)
+
+    version: Literal[1] = 1
+    metric: str
+    aggregation: str
+    min_effect: float
+    alpha: float
+    power: float
+    spread: float
+    spread_source: Literal["assumed", "measured"]
+    planned_cases: int
+
+
+class VerdictLabel(StrEnum):
+    PROVEN_BETTER = "proven_better"
+    BETTER_REUSED = "better_on_reused_test_set"
+    BETTER_SMALL = "better_but_small"
+    NO_CLEAR_DIFFERENCE = "no_clear_difference"
+    WORSE = "worse"
+    NOT_ENOUGH_DATA = "not_enough_data"
+
+
+class VerdictEvidence(BaseModel):
+    """The verdict on one comparison with every number behind it, so the label can be checked."""
+
+    label: VerdictLabel
+    difference: float | None
+    low: float | None
+    high: float | None
+    level: float
+    cases: int
+    planned_cases: int
+    more_cases_needed: int | None
+    effect_size_dz: float | None
+    pass_rate_difference: float | None
+    mcnemar_p: float | None
+    achieved_power: float | None
+    min_effect: float
+    test_set_uses_before: int
+    reused: bool
+    lower_trust: bool
+    comparisons: int
+    plan: AnalysisPlan
 
 
 MAX_CRITERIA_CHARS = 4000
@@ -244,6 +292,7 @@ class VersionModelComparison(BaseModel):
     model_profile_id: uuid.UUID
     model: str
     comparison: "ComparisonOut"
+    evidence: VerdictEvidence | None = None
     fixed: list[uuid.UUID]  # test cases that pass now and failed before
     broken: list[uuid.UUID]  # test cases that failed now and passed before
 

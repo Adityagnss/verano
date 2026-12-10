@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ . && prettier --check --cache .",
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "e2e": "playwright test",

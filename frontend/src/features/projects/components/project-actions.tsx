@@ -1,6 +1,7 @@
 /**
- * The "..." menu on a project card: rename it, or delete it with everything in it. Deleting asks first and says
- * what is lost; a name that another project already uses is refused with the server's message.
+ * The "..." menu on a project card: change its settings (name and the smallest improvement worth proving), or
+ * delete it with everything in it. Deleting asks first and says what is lost; a name that another project already
+ * uses is refused with the server's message.
  */
 "use client"
 
@@ -29,23 +30,32 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-import { useDeleteProject, useRenameProject } from "../hooks"
+import { useDeleteProject, useUpdateProject } from "../hooks"
 
-export function ProjectActions({ id, name }: { id: string; name: string }) {
-  const [renaming, setRenaming] = useState(false)
+const MIN_EFFECT_FLOOR = 0.01
+const MIN_EFFECT_CEILING = 0.99
+
+export function ProjectActions({ id, name, minEffect }: { id: string; name: string; minEffect: number }) {
+  const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [draft, setDraft] = useState(name)
-  const rename = useRenameProject(id)
+  const [effectDraft, setEffectDraft] = useState(String(minEffect))
+  const update = useUpdateProject(id)
   const remove = useDeleteProject(id)
+  const effect = Number(effectDraft)
+  const effectValid = effectDraft.trim() !== "" && effect >= MIN_EFFECT_FLOOR && effect <= MIN_EFFECT_CEILING
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    rename.mutate(draft.trim(), {
-      onSuccess: () => {
-        setRenaming(false)
-        toast.success("Project renamed.")
+    update.mutate(
+      { name: draft.trim(), min_effect: effect },
+      {
+        onSuccess: () => {
+          setEditing(false)
+          toast.success("Project settings saved.")
+        },
       },
-    })
+    )
   }
 
   return (
@@ -63,12 +73,13 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
             className="min-h-10"
             onClick={() => {
               setDraft(name)
-              rename.reset()
-              setRenaming(true)
+              setEffectDraft(String(minEffect))
+              update.reset()
+              setEditing(true)
             }}
           >
             <Pencil aria-hidden />
-            Rename
+            Settings
           </DropdownMenuItem>
           <DropdownMenuItem
             className="text-destructive min-h-10"
@@ -83,25 +94,47 @@ export function ProjectActions({ id, name }: { id: string; name: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={renaming} onOpenChange={setRenaming}>
+      <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename project</DialogTitle>
+            <DialogTitle>Project settings</DialogTitle>
             <DialogDescription>Each project needs its own name.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="flex flex-col gap-3">
-            <Label htmlFor={`rename-${id}`}>Project name</Label>
+            <Label htmlFor={`name-${id}`}>Name</Label>
             <Input
-              id={`rename-${id}`}
+              id={`name-${id}`}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={200}
               className="h-10"
               autoFocus
             />
-            <ErrorMessage error={rename.error} />
-            <Button type="submit" size="lg" className="min-h-10" disabled={!draft.trim() || rename.isPending}>
-              {rename.isPending ? "Saving..." : "Save name"}
+            <Label htmlFor={`min-effect-${id}`}>Smallest improvement worth proving</Label>
+            <Input
+              id={`min-effect-${id}`}
+              type="number"
+              inputMode="decimal"
+              step={0.01}
+              min={MIN_EFFECT_FLOOR}
+              max={MIN_EFFECT_CEILING}
+              value={effectDraft}
+              onChange={(e) => setEffectDraft(e.target.value)}
+              aria-invalid={!effectValid}
+              className="h-10"
+            />
+            <p className="text-text-muted text-xs">
+              On a 0 to 1 quality scale. Verano plans how many test cases a verdict needs from this number; a
+              larger value needs fewer cases.
+            </p>
+            <ErrorMessage error={update.error} />
+            <Button
+              type="submit"
+              size="lg"
+              className="min-h-10"
+              disabled={!draft.trim() || !effectValid || update.isPending}
+            >
+              {update.isPending ? "Saving..." : "Save settings"}
             </Button>
           </form>
         </DialogContent>

@@ -22,13 +22,14 @@ TRANSPORT: httpx.BaseTransport | None = None  # tests plug a fake server in here
 
 
 class ApiClient:
-    def __init__(self, url: str, token: str | None = None) -> None:
+    def __init__(self, url: str, token: str | None = None, timeout: float = TIMEOUT_S) -> None:
         self.url = url
+        self.timeout = timeout
         headers = {"User-Agent": f"verano-cli/{__version__}", "Accept": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         self._http = httpx.Client(
-            base_url=url + API_PREFIX, headers=headers, timeout=TIMEOUT_S, transport=TRANSPORT, follow_redirects=False
+            base_url=url + API_PREFIX, headers=headers, timeout=timeout, transport=TRANSPORT, follow_redirects=False
         )
 
     @classmethod
@@ -71,7 +72,7 @@ class ApiClient:
                 "Is it running? Start it with `docker compose up -d`, or check the address with `verano whoami`.",
             ) from exc
         except httpx.TimeoutException as exc:
-            raise CliError(f"Verano at {self.url} didn't answer in {int(TIMEOUT_S)} seconds.") from exc
+            raise CliError(f"Verano at {self.url} didn't answer in {int(self.timeout)} seconds.") from exc
         except httpx.HTTPError as exc:
             raise CliError(f"The request to {self.url} failed: {exc}.") from exc
         return self._unwrap(response)

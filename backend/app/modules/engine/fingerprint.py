@@ -5,7 +5,8 @@ The configuration of an experiment, as one fingerprint and one grouped descripti
 The fingerprint is computed from what an experiment already stores (never saved), so older
 experiments have one too and a change to the rules can't leave stale values behind. Two
 experiments with the same fingerprint were set up the same way: same prompt, dataset and
-evaluator versions, the same models with the same settings and runs, the same split and judge.
+evaluator versions, the same models with the same settings and runs, the same split and judge, and the same
+analysis plan when one is stored (experiments made before plans existed keep their old fingerprint).
 That makes them *replicable* against each other; it says nothing about whether the answers
 match (*stable*), which depends on the provider.
 
@@ -88,6 +89,8 @@ def config_hash(row: Experiment) -> str:
     }
     if response_format != ResponseFormatKind.TEXT.value:
         payload["response_format"] = response_format
+    if "analysis_plan" in row.config:
+        payload["plan"] = row.config["analysis_plan"]
     return hashlib.sha256(_canonical(payload).encode()).hexdigest()
 
 

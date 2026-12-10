@@ -87,11 +87,23 @@ def init_command(
     force: Annotated[bool, typer.Option("--force", help="Replace an existing verano.yaml.")] = False,
     print_only: Annotated[bool, typer.Option("--print", help="Show the file instead of writing it.")] = False,
     include_tests: Annotated[bool, typer.Option("--include-tests", help="Also read test folders.")] = False,
+    url: Url = None,
+    connect: Annotated[
+        bool | None,
+        typer.Option(
+            "--connect/--no-connect",
+            help="Sign in through the browser if needed (default: only when run in a terminal).",
+        ),
+    ] = None,
+    no_browser: Annotated[
+        bool, typer.Option("--no-browser", help="Print the sign-in link instead of opening the browser.")
+    ] = False,
 ) -> None:
-    """Scan your code for prompts and write a verano.yaml. Nothing is sent anywhere."""
+    """Sign in through the browser if needed, scan your code for prompts and write a verano.yaml.
+    The scan sends nothing anywhere."""
     from verano import init
 
-    init.run(path, output, yes, force, print_only, include_tests)
+    init.run(path, output, yes, force, print_only, include_tests, url, connect, not no_browser)
 
 
 @app.command("validate")
@@ -293,6 +305,27 @@ def traffic_list(
 ) -> None:
     """List stored traces, newest first."""
     traffic.list_command(project, limit, failed, low_rated, source, query)
+
+
+@app.command("reproduce")
+def reproduce_command(
+    bundle: Annotated[Path, typer.Argument(help="The bundle file (JSON) to run again.")],
+    project: ProjectName,
+    against: Annotated[
+        Path | None, typer.Option("--against", help="The bundle of the experiment its verdict was compared with.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Start without asking.")] = False,
+    max_cost: Annotated[
+        float | None, typer.Option("--max-cost", min=0, help="Stop each rerun at this many dollars.")
+    ] = None,
+    timeout: Annotated[int, typer.Option("--timeout", min=10, help="Seconds to wait for each run.")] = int(
+        runner.TIMEOUT_S
+    ),
+) -> None:
+    """Run an exported experiment again and show what changed and whether its verdict still holds."""
+    from verano import reproduce
+
+    reproduce.command(bundle, against, project, yes, max_cost, timeout)
 
 
 @app.command("mcp")

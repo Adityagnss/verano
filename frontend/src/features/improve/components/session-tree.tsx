@@ -1,33 +1,48 @@
 /**
  * The session as a tree: first prompt, then each round's candidates, the winner marked, and under the winner the next
- * round. Every winner shows whether it was proven on held-back cases or is "Not proven". Tests paused at their spending
- * cap are listed with a link to the Run screen, where Resume carries on exactly where they stopped.
+ * round. A round's winner is "Chosen on validation"; only the final prompt carries a verdict from the test set. Tests
+ * paused at their spending cap are listed with a link to the Run screen, where Resume carries on exactly where they
+ * stopped.
  */
 "use client"
 
 import Link from "next/link"
 
 import { Section } from "@/components/common/section"
-import { StatusBadge } from "@/components/common/status-badge"
+import { StatusBadge, type Tone } from "@/components/common/status-badge"
+import { VERDICT_KIND } from "@/components/common/verdict-copy"
 import type { CandidateOut, ImprovementOut } from "@/lib/api/types"
+
+import { IMPROVE_COPY } from "../copy"
+
+const KIND_TONE: Record<"better" | "worse" | "not_proven", Tone> = {
+  better: "success",
+  worse: "danger",
+  not_proven: "warning",
+}
 
 const pct = (value: number | null | undefined) => (value == null ? "n/a" : `${Math.round(value * 100)}%`)
 
-function Node({ candidate }: { candidate: CandidateOut }) {
-  const tone = candidate.is_winner
-    ? candidate.verdict?.reason === "proven"
-      ? "success"
-      : "warning"
-    : candidate.outcome === "rejected"
-      ? "danger"
-      : "neutral"
-  const label = candidate.is_winner
-    ? (candidate.label ?? "Waiting for the held-back test")
-    : candidate.outcome === "rejected"
+function Node({
+  candidate,
+  kind,
+}: {
+  candidate: CandidateOut
+  kind: "better" | "worse" | "not_proven" | null
+}) {
+  const tone: Tone = kind
+    ? KIND_TONE[kind]
+    : candidate.is_winner
+      ? "info"
+      : candidate.outcome === "rejected"
+        ? "danger"
+        : "neutral"
+  const label =
+    candidate.outcome === "rejected"
       ? "Not tested"
       : candidate.outcome === "pending"
         ? "Testing"
-        : "Not chosen"
+        : (candidate.label ?? (candidate.is_winner ? IMPROVE_COPY.waitingForValidation : "Not chosen"))
   const front = candidate.metrics?.front
   return (
     <li className="bg-subtle ring-border flex flex-col gap-1 rounded-lg p-3 text-sm ring-1">
@@ -43,7 +58,9 @@ function Node({ candidate }: { candidate: CandidateOut }) {
       <p className="text-text-muted text-xs">
         {candidate.quick_quality != null ? `Quick check ${pct(candidate.quick_quality)} · ` : ""}
         Improving cases {pct(candidate.optimize_quality)}
-        {candidate.holdout_quality != null ? ` · Held-back ${pct(candidate.holdout_quality)}` : ""}
+        {candidate.holdout_quality != null
+          ? ` · ${IMPROVE_COPY.testSetQuality} ${pct(candidate.holdout_quality)}`
+          : ""}
       </p>
       {candidate.rejection_reason ? (
         <p className="text-text-muted text-xs">{candidate.rejection_reason}</p>
@@ -54,11 +71,13 @@ function Node({ candidate }: { candidate: CandidateOut }) {
 
 export function SessionTree({ projectId, session }: { projectId: string; session: ImprovementOut }) {
   if (!session.candidates.length) return null
+  const evidence = session.versus_first?.evidence
+  const finalKind = evidence ? VERDICT_KIND[evidence.label] : null
   const rounds = [...new Set(session.candidates.map((c) => c.round))].sort((a, b) => a - b)
   return (
     <Section
-      title="Search history"
-      description={`Round ${session.current_round} of up to ${session.round_limit}. A round only builds on a winner that was proven on held-back cases.`}
+      title={IMPROVE_COPY.searchHistory}
+      description={IMPROVE_COPY.roundNote(session.current_round, session.round_limit)}
     >
       {session.sizing ? <p className="text-sm">{session.sizing.message}</p> : null}
       {session.paused_experiment_ids.length ? (
@@ -86,7 +105,11 @@ export function SessionTree({ projectId, session }: { projectId: string; session
                 {session.candidates
                   .filter((c) => c.round === round)
                   .map((c) => (
-                    <Node key={c.id} candidate={c} />
+                    <Node
+                      key={c.id}
+                      candidate={c}
+                      kind={finalKind && c.id === session.final_candidate_id ? finalKind : null}
+                    />
                   ))}
               </ul>
             </li>
@@ -95,7 +118,7 @@ export function SessionTree({ projectId, session }: { projectId: string; session
       </ol>
       {session.versus_first ? (
         <p className="text-sm">
-          Against the first prompt: <strong>{session.versus_first.message}</strong>
+          Against the first prompt, on the test set: <strong>{session.versus_first.message}</strong>
         </p>
       ) : null}
     </Section>

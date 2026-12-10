@@ -60,7 +60,7 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   )
 }
 
-function ProjectCard({ id, name }: { id: string; name: string }) {
+function ProjectCard({ id, name, minEffect }: { id: string; name: string; minEffect: number }) {
   const steps = useStepCompletion(id)
   const runs = useExperiments(id)
   const cost = useCostSummary(id)
@@ -87,7 +87,7 @@ function ProjectCard({ id, name }: { id: string; name: string }) {
         </dl>
       </Link>
       <div className="absolute right-2 bottom-2">
-        <ProjectActions id={id} name={name} />
+        <ProjectActions id={id} name={name} minEffect={minEffect} />
       </div>
     </div>
   )
@@ -217,7 +217,12 @@ export function ProjectsPage() {
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((project) => (
-                <ProjectCard key={project.id} id={project.id} name={project.name} />
+                <ProjectCard
+                  key={project.id}
+                  id={project.id}
+                  name={project.name}
+                  minEffect={project.min_effect}
+                />
               ))}
             </div>
           </section>

@@ -10,10 +10,10 @@ Verano checks a new prompt in three ways.
 
 ### 1. It is tested on cases the writer never saw
 
-- When you approve test cases, they are split in two: an **improve** part and a **held-back** part.
-- Better prompts are written from the improve part only.
-- The best one is then run **once** on the held-back part, next to your current prompt, on the same cases.
-- If it does not clearly win, you see **Not proven** or **Worse**, with the numbers.
+- When you approve test cases, they are split in three: an **improve** part, a **validation** part and a **test set**. With too few cases, the split is two and the result is labelled *lower trust: no separate test set*.
+- Better prompts are written from the improve part only, and the validation part chooses between them.
+- The final prompt is then run **once** on the test set, next to your current prompt, on the same cases.
+- If it does not clearly win, you see **Better, but small**, **No clear difference**, **Worse** or **Not enough data**, with the numbers. A test set that was looked at before gives at best **Better on a reused test set**.
 
 ### 2. One rule decides "clearly better"
 
@@ -175,6 +175,6 @@ Go deeper: [Use it from an AI agent](/guides/use-from-an-ai-agent).
 | The monthly spending limit is reached | The run stops, keeps its answers and says why |
 | A worker stops in the middle of a run | The run is picked up again |
 | The judge cannot score an answer | The answer is shown as unscored, left out of the scores, and never counted as a pass |
-| Too few held-back cases | *Not proven*. You need at least 15 held-back cases |
+| Too few test-set cases | *Not enough data*, with how many more cases the plan needs |
 | Your app is on a private address | Verano refuses, unless the server owner allows that host |
 | One bad day in live traffic | No alert. Alerts need a lower level for more than one day |

@@ -1,8 +1,9 @@
 /**
  * The whole loop on the mock provider: write a prompt, upload a golden set and map its
  * columns, let mock/scripted describe the task and generate test cases, review and approve
- * them, run them on mock/echo, see the results, and let Improve analyze the failures, test
- * 3 candidates and report its holdout verdict. Needs the stack started with
+ * them, run them on mock/echo, see the results, and let Improve analyze the failures and test
+ * 3 candidates. No mock candidate beats the first prompt on validation, so the test set stays unused and Accept
+ * stays off. Needs the stack started with
  * VERANO_MOCK_PROVIDER_ENABLED=true (`make e2e`).
  */
 import { expect, test } from "@playwright/test"
@@ -58,7 +59,7 @@ test("the whole loop runs from keys to an improvement verdict", async ({ page, b
   }
   await page.getByRole("button", { name: "Approve test cases" }).click()
   await expect(page.getByText("Test cases approved (version 1)").first()).toBeVisible()
-  await expect(page.getByText(/held back to check the result/)).toBeVisible()
+  await expect(page.getByText(/(Three|Two) splits: \d+ to improve on/)).toBeVisible()
 
   await goToPage(page, /^Run the test/)
   // both ticked models run by default; the per-model table moved under Expert settings
@@ -75,9 +76,13 @@ test("the whole loop runs from keys to an improvement verdict", async ({ page, b
   await page.getByRole("button", { name: "Find what's failing and suggest fixes" }).click()
   await expect(page.getByText("Echoes the ticket")).toBeVisible({ timeout: 90_000 })
   await expect(page.getByText("strict output rule").first()).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText(/Not proven: only \d+ held-back cases were judged/)).toBeVisible({
-    timeout: 120_000,
-  })
+  await expect(
+    page.getByText(
+      "No candidate was better on validation, so the test set was not used and the current prompt stays.",
+    ),
+  ).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByText("Test set: fresh")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Accept and test on all cases" })).toBeDisabled()
 
   await goToPage(page, /^Trends/)
   await expect(page.getByRole("heading", { name: "Trends", level: 1 })).toBeVisible()

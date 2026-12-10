@@ -1,0 +1,159 @@
+# Releases to PyPI and npm, and the version tag of the prompt check action, from CI with trusted publishing: the registry
+# trusts this workflow, so no publishing token ever lives on a laptop or in a repository secret. It only runs when someone
+# starts it by hand (workflow_dispatch) and picks one target. Every job runs in the GitHub environment `release`, where the
+# owner adds required reviewers, so a person approves each run before it can publish. `dry_run` is on by default: then the
+# run tests, builds and checks everything and publishes nothing. release.yml (tags cli-v* and v*) is separate and only makes
+# a GitHub Release.
+#
+# One-time setup the owner has to do before the first real release:
+#   - PyPI: add a pending trusted publisher for the project `verano` and another for `verano-sdk`, each with this
+#     repository, the workflow `publish.yml` and the environment `release`.
+#   - npm: add a trusted publisher for `@verano/sdk` (this repository, workflow `publish.yml`, environment `release`).
+#     The owner has to own the `@verano` npm scope.
+#   - GitHub: create the environment `release` and add required reviewers to it.
+#   - Action: its version is a git tag with the prefix `action-v` (for example `action-v1.0.0`, and `action-v1` that
+#     moves to the latest 1.x). The prefix keeps release.yml from firing on it.
+# Each package's changelog needs a dated entry for the version before a release is allowed.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to release
+        type: choice
+        options: [cli, sdk-python, sdk-typescript, action]
+        required: true
+      dry_run:
+        description: Build and check everything, publish nothing
+        type: boolean
+        default: true
+      action_version:
+        description: For target action, the version to tag, for example 1.0.0
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  cli:
+    if: inputs.target == 'cli'
+    name: command-line tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The changelog names this version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' cli/src/verano/__init__.py)
+          grep -E '^## ' cli/CHANGELOG.md | grep -F "$version" | grep -viq unreleased || { echo "cli/CHANGELOG.md has no released entry for $version"; exit 1; }
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.19"
+      - run: cd cli && uv sync --frozen && uv run pytest -q
+      - run: uv build --project cli --out-dir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: ${{ !inputs.dry_run }}
+        with:
+          packages-dir: dist/
+
+  sdk-python:
+    if: inputs.target == 'sdk-python'
+    name: Python SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The changelog names this version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' sdk/python/src/verano_sdk/__init__.py)
+          grep -E '^## ' sdk/python/CHANGELOG.md | grep -F "$version" | grep -viq unreleased || { echo "sdk/python/CHANGELOG.md has no released entry for $version"; exit 1; }
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.19"
+      - run: cd sdk/python && uv run --project ../../cli --frozen pytest -q
+      - run: uv build --project sdk/python --out-dir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: ${{ !inputs.dry_run }}
+        with:
+          packages-dir: dist/
+
+  sdk-typescript:
+    if: inputs.target == 'sdk-typescript'
+    name: TypeScript SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The changelog names this version
+        run: |
+          version=$(node -p "require('./sdk/typescript/package.json').version")
+          grep -E '^## ' sdk/typescript/CHANGELOG.md | grep -F "$version" | grep -viq unreleased || { echo "sdk/typescript/CHANGELOG.md has no released entry for $version"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.3"
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --prefix frontend --no-audit --no-fund
+      - run: ../../frontend/node_modules/.bin/vitest run --globals
+        working-directory: sdk/typescript
+      - run: ../../frontend/node_modules/.bin/tsc -p tsconfig.json
+        working-directory: sdk/typescript
+      - name: npm that supports trusted publishing
+        run: npm install -g npm@11.6.2
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: npm publish --ignore-scripts --provenance --access public
+        working-directory: sdk/typescript
+      - name: Publish (dry run)
+        if: ${{ inputs.dry_run }}
+        run: npm publish --ignore-scripts --dry-run
+        working-directory: sdk/typescript
+
+  action:
+    if: inputs.target == 'action'
+    name: prompt check action
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.action_version }}
+    steps:
+      - name: The version looks like 1.0.0
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "action_version must look like 1.0.0, got: $VERSION"; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Tag the version and its major
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "action-v$VERSION" -m "Verano prompt check action $VERSION"
+          git tag -f "action-v${VERSION%%.*}"
+      - name: Push the tags
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git push origin "action-v$VERSION"
+          git push -f origin "action-v${VERSION%%.*}"
+      - name: Show the tags (dry run)
+        if: ${{ inputs.dry_run }}
+        run: |
+          echo "Would push: action-v$VERSION and action-v${VERSION%%.*}"
+          git tag --list "action-v*"
