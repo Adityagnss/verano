@@ -49,6 +49,7 @@ A complete, runnable example is in [`examples/support-triage`](../examples/suppo
 | `verano status [name]` | The latest finished run of each prompt. |
 | `verano app list`, `add`, `test` | Connect your own app over HTTP and test it. `test` sends one test case and shows what was sent, what came back and how the reply was read. |
 | `verano traffic import <file> -p <project>` | Imports traces from an OpenTelemetry, HAR, Langfuse, Phoenix or LangSmith export (`--format auto` looks at the file). Personal data is removed first. `traffic list` shows stored traces. |
+| `verano reproduce <bundle> -p <project>` | Imports an experiment bundle, runs it again, and prints what changed (models the provider reported, price list, judge, checks, analysis plan, Verano version) and whether the verdict still holds. `--against` adds the bundle it was compared with, `--yes`, `--max-cost`, `--timeout`. |
 | `verano mcp` | A local MCP server on standard input and output, so an AI agent can use Verano with your token. Read-only unless started with `--allow-write`; `--max-cost` caps a run the agent starts. |
 
 Use `-f other.yaml` on `validate`, `push`, `run` and `status` to use a different file.
@@ -112,6 +113,29 @@ but has not been run in a real GitHub job yet, and is not published):
 `--ci` never asks a question. Exit codes: **0** done (and the gate passed), **1** an error,
 **2** the quality gate failed. A run that stopped early (budget, error) fails its gate. `max_drop`
 compares with the last completed run of the same models and settings on the same test cases.
+
+## Reproduce an experiment
+
+A bundle is one finished experiment in one JSON file. `verano reproduce` runs it again and tells you what is different.
+
+Export a bundle from the API (`GET /api/v1/projects/<project>/experiments/<experiment>/bundle`):
+
+- `?include_cases=false` keeps only the fingerprints of the test cases, not their text.
+- `?against=<experiment id>` adds the verdict of this experiment compared with that one.
+
+A bundle holds the test cases with a split for each, the prompt, the models and their settings, the model each provider reported, the checks and the judge, the analysis plan, the seeds, Verano's version and the results. It never holds keys or credential ids.
+
+```bash
+verano reproduce bundle.json -p support-bot --yes
+verano reproduce bundle.json -p support-bot --against other.json --max-cost 2
+```
+
+- The project needs the same models and the same judge connected. A model it does not have stops the import with a message.
+- A bundle with a verdict is a comparison of two experiments, so pass the other experiment's bundle with `--against`. Both are run again. Without it, the rerun is compared on the setup only.
+- An experiment that was run on a sample of its cases imports without running, because a rerun would pick other cases.
+- The significance seed comes from the two experiment ids, so a rerun resamples with another seed. The numbers may move a little. The question is whether the verdict holds.
+- The rerun costs real money on real providers. It shows the number of calls and asks first; `--yes` skips the question, and a script with nobody to ask must pass it. `--max-cost` stops each run at that many dollars.
+- Exit codes: **0** reproduced (changes to the setup are listed but still exit 0), **1** an error, **2** the verdict no longer holds.
 
 ## What leaves your machine
 
