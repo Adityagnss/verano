@@ -131,6 +131,16 @@ never depends on the network. When the API starts, model profiles priced by an o
 that list, with no provider call. See [Control cost before and during a run](/guides/control-cost) for the
 other cost settings.
 
+## Metrics and traces
+
+The backend serves Prometheus metrics on `/metrics` (port 8000 inside the Compose network). Caddy does not route it, so it is not reachable from outside the machine. To collect it, run a Prometheus on the same network and scrape `backend:8000/metrics`. Counters are kept in Valkey, so one scrape covers the API and every worker; if Valkey loses its data, the counters reset.
+
+- `VERANO_METRICS_ENABLED=false` turns the page off, and `VERANO_METRICS_PATH` moves it.
+- `VERANO_OTEL_TRACES_ENDPOINT` (an OTLP/HTTP traces URL such as `http://otel-collector:4318/v1/traces`) turns on traces. It is then the one extra outbound connection a running instance makes.
+- The backend image takes `--build-arg VERANO_BUILD_COMMIT=$(git rev-parse HEAD)` so that bundles record the commit they were made on.
+
+The metrics, the alert rules and the failure drills are described in [Operate Verano: metrics, alerts and drills](/guides/operations).
+
 ## Storage and cleanup
 
 `make clean` removes Verano's leftovers only (stopped containers, test containers left
