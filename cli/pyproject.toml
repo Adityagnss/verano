@@ -7,7 +7,7 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Verano contributors" }]
-keywords = ["llm", "prompts", "evaluation", "testing", "ci", "openai", "anthropic"]
+keywords = ["llm", "prompts", "evaluation", "testing", "ci", "openai", "anthropic", "mcp"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -51,10 +51,11 @@ llamaindex = ["llama-index-core>=0.11; python_version >= '3.11'"]
 openai = ["openai>=1.40"]
 
 [project.urls]
-Homepage = "https://github.com/verano/verano"
-Documentation = "https://github.com/verano/verano/tree/main/cli"
-Changelog = "https://github.com/verano/verano/blob/main/cli/CHANGELOG.md"
-Issues = "https://github.com/verano/verano/issues"
+Homepage = "https://adityagnss.github.io/verano/"
+Documentation = "https://adityagnss.github.io/verano/reference/cli"
+Repository = "https://github.com/Adityagnss/verano"
+Changelog = "https://github.com/Adityagnss/verano/blob/main/cli/CHANGELOG.md"
+Issues = "https://github.com/Adityagnss/verano/issues"
 
 [project.scripts]
 verano = "verano.cli:main"

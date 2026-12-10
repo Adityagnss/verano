@@ -96,6 +96,11 @@ This is the "Test your own app" feature. Every address a user types goes through
 - To rotate them, follow [Rotate the master key](/self-hosting/#rotate-the-master-key).
 - `VERANO_JWT_SECRET` signs browser sessions only. API tokens do not depend on it.
 
+## Supply chain
+
+- Pull requests are scanned for known-vulnerable Python and npm dependencies, vulnerable packages in the built images, and committed secrets.
+- Releases are built and published only from CI with trusted publishing, after a person approves the release environment; no publishing token lives on a laptop. Nothing has been published yet.
+
 ## Not covered yet
 
 - Postgres row-level security is designed and its cost measured, but it is not built. Isolation between workspaces relies on the application's checks and on the cross-tenant test above.

@@ -40,6 +40,7 @@ What Verano protects, from whom, and where the trust boundaries are is written d
 - Personal data is removed from live traffic by default, and from imported test cases when
   `VERANO_DATASET_IMPORT_SCRUB_PII=true` or the import asks for it.
 - In CI every route of the API is called as a member of another workspace and must answer 404.
+- Pull requests are scanned for known-vulnerable dependencies (Python and npm lockfiles), vulnerable packages in the built images, and committed secrets (`.github/workflows/security.yml`).
 
 ## Not done yet
 
