@@ -26,14 +26,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [backend, cli]
+        # Known advisories with no patched release (2026-12-28), skipped one by one so that any new finding still fails.
+        # Remove each ID, and update the lock file, as soon as a fixed version is out; Dependabot keeps its alert open.
+        #   GHSA-rr9w-vmjp-9cg9: Pillow ImageMath (fastembed; the CLI's llamaindex extra). Verano never calls ImageMath.
+        #   The other four, one of them critical: orjson, only through the CLI's optional langchain extra (langsmith).
+        include:
+          - project: backend
+            ignored: GHSA-rr9w-vmjp-9cg9
+          - project: cli
+            ignored: >-
+              GHSA-rr9w-vmjp-9cg9
+              GHSA-gxwc-9pfr-x84p
+              GHSA-xx49-6mph-j9xm
+              GHSA-8w9h-qcf8-jg86
+              GHSA-x24x-6cph-g679
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.12.19"
       - run: uv export --project ${{ matrix.project }} --frozen --no-dev --all-extras --no-emit-project --format requirements-txt -o requirements.txt
-      - run: uvx --from pip-audit==2.9.0 pip-audit --strict --disable-pip --require-hashes -r requirements.txt
+      - run: |
+          ignore=()
+          for id in $IGNORED; do ignore+=(--ignore-vuln "$id"); done
+          uvx --from pip-audit==2.9.0 pip-audit --strict --disable-pip --require-hashes -r requirements.txt "${ignore[@]}"
+        env:
+          IGNORED: ${{ matrix.ignored }}
 
   npm-deps:
     name: npm dependencies (${{ matrix.dir }})
